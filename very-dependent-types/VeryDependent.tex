@@ -1,0 +1,1154 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Very dependent function types and semisimplicial types},
+  pdfauthor={Eric Makoto Schmid Jr.}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{problem}[theorem]{Open problem}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\U}{\mathcal U}
+\newcommand{\N}{\mathbb N}
+\newcommand{\Ns}{\mathbb N^{\mathsf s}}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\I}{\mathbb I}
+\newcommand{\Spec}{\mathsf{Spec}}
+\newcommand{\M}{\mathsf{M}}
+\newcommand{\SST}{\mathsf{SST}}
+\newcommand{\Mat}{\mathsf{Mat}}
+\newcommand{\suc}{\mathsf{s}}
+\newcommand{\res}[2]{#1{\restriction}#2}
+\newcommand{\pa}{\pi_1}
+\newcommand{\pb}{\pi_2}
+\newcommand{\type}{\ \mathsf{type}}
+\newcommand{\Ty}{\mathrm{Ty}}
+\newcommand{\Tm}{\mathrm{Tm}}
+\newcommand{\VDT}{\mathsf{VDT}}
+\newcommand{\MLTT}{\mathsf{MLTT}}
+\newcommand{\HoTT}{\mathsf{HoTT}}
+\newcommand{\num}[1]{\overline{#1}}
+\newcommand{\into}{\hookrightarrow}
+\newcommand{\src}[1]{\texttt{#1}}
+\newcommand{\infrule}[3]{\dfrac{#2}{#3}\;\textsc{(#1)}}
+\setlength{\emergencystretch}{2em}
+
+\title{Very dependent function types and semisimplicial types}
+\author{Eric Makoto Schmid Jr.}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Capriotti and Kraus conjectured in 2015 that homotopy type theory can be
+extended by a version of Hickey's \emph{very dependent function types} in
+which semisimplicial types are definable and type checking remains
+decidable. We make the first half of the conjecture precise. We observe
+that Hickey's formation and introduction rules, which are sound for the
+extensional, realisability-based theory of Nuprl, admit no finite
+derivations in an intensional theory with the usual presuppositions. We
+replace them by a small rule set $\VDT$ over Martin-L\"of type theory:
+for a strictly associative $\N$-graded index structure, a type
+$\Spec(r)$ of codes, a type $\M(r,F,i)$ of very dependent functions, and
+a restriction operation, with unfolding equations at $0$ and at a
+successor and \emph{one} further conversion rule, strict functoriality of
+restriction at a variable level $r$. In $\VDT$ there is, by
+construction, a family $\SST:\N\to\U_1$ with
+$\SST(\suc n)\equiv\Sigma(S:\SST\,n).(\Mat\,n\,S\to\U_0)$, agreeing at
+every numeral with the externally defined type of $n$-truncated
+semisimplicial types. We prove that every model of type theory whose
+natural numbers are standard in a precise sense carries the new
+structure, that the simplicial model is such a model, and that $\VDT$ is
+interpretable in two-level type theory with equality reflection and a
+fibrant outer type of natural numbers. Hence $\VDT$ is consistent with
+univalence, excluded middle and choice. Normalisation, decidability of
+type checking, conservativity over homotopy type theory, and derivability
+from univalence are left open; the last is the problem of semisimplicial
+types itself.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{The problem and the conjecture}
+A semisimplicial type truncated at level $n$ consists of a type $X_0$ of
+points, a family $X_1$ over pairs of points, a family $X_2$ over
+boundaries of triangles, and so on up to $X_{n-1}$. For each fixed $n$
+the type of such data is easily written down in type theory. The problem
+posed at the IAS special year 2012--13 is to define a function
+$\SST:\N\to\U_1$ \emph{inside} homotopy type theory whose values are these
+types, uniformly in an internal $n$. It is open~\cite{acks,ks}. All
+direct attempts stop at the same point: the family $X_{n}$ is indexed by
+the type $\Mat\,n\,X$ of boundaries of an $n$-simplex in $X$, the type of
+a boundary component mentions the restriction of the boundary to a face,
+and restriction along a composite face map must agree \emph{definitionally}
+with the composite of restrictions for the next clause of the recursion to
+be well typed. At each numeral this holds by computation; for a variable
+level it does not (Section~\ref{sec:sst}, and \src{FailVar.agda} in
+Section~\ref{sec:formal}). Replacing the definitional equation by an
+identification leads to an infinite regress of
+coherences~\cite{herbelin,ack}.
+
+In his thesis Kraus~\cite[\S9.2]{kraus} analysed the problem for a general
+inverse category with strictly associative composition and observed that
+the matching objects could be written as functions $\tau$ whose value at
+a face $f$ has a type that mentions the values of $\tau$ at the faces of
+$f$. Function types with this kind of dependency were introduced by
+Hickey~\cite{hickey} for the type theory of Nuprl under the name
+\emph{very dependent function types}. Kraus states:
+\begin{quote}
+\textbf{Conjecture 9.2.4} (Capriotti and Kraus). It is possible to augment
+the current version of homotopy type theory with a suitable formulated
+version of very dependent types such that type-checking remains decidable,
+and in this system semi-simplicial types are definable.
+\end{quote}
+He adds that ``all details are left for future work'' and that ``a
+suitable semantics is yet to be found''. In a message to the Types list
+of January 2018~\cite{kraus-types} he wrote that nobody had made a
+suggestion of how to add very dependent types to $\HoTT$ or to basic
+$\MLTT$. We know of no later proposal with rules, a definability proof and a
+semantics (Section~\ref{sec:related}).
+
+\subsection{Contributions}
+We propose a rule set and establish the following.
+\begin{enumerate}
+\item Hickey's formation rule admits no finite derivation in a theory
+with the usual presuppositions (Proposition~\ref{prop:circular}), so
+that his rules cannot be transferred to an intensional setting unchanged.
+\item We give a theory $\VDT$ extending $\MLTT$ by three constants and six
+equations, of which five are the unfoldings of a recursive definition and
+one, strict functoriality of restriction at a variable level, is new
+(Section~\ref{sec:rules}).
+\item In $\VDT$ the family of semisimplicial types is definable with a
+judgemental successor equation (Theorem~\ref{thm:sst}), and it agrees at
+every numeral with the types definable in $\MLTT$
+(Proposition~\ref{prop:numerals}).
+\item Every model whose natural numbers are standard, in the sense of
+Definition~\ref{def:standard}, carries the structure of a model of $\VDT$
+(Theorem~\ref{thm:standard}); the simplicial model is of this kind
+(Proposition~\ref{prop:sset}). Moreover $\VDT$ is interpretable in a
+two-level type theory (Theorem~\ref{thm:twolevel}).
+\item Consequently $\HoTT+\VDT$ is consistent with excluded middle and the
+axiom of choice (Corollary~\ref{cor:consistent}), in contrast to
+extensions by a parametricity axiom.
+\item The oriented rules have joinable critical pairs
+(Proposition~\ref{prop:critical}). Canonicity, normalisation and
+decidability of type checking are conjectured
+(Conjecture~\ref{conj:canon}); conservativity over $\HoTT$ and the
+relation to other extensions are open
+(Section~\ref{sec:open}).
+\end{enumerate}
+
+\paragraph{Scope.}
+The definability theorem is immediate from the rules, which are designed
+so that the semisimplicial tower is an instance. Everything the rules
+provide is also provided by Voevodsky's homotopy type
+system~\cite{voevodsky} and by two-level type theory with suitable
+axioms~\cite{acks}. The contribution lies in the isolation of a
+one-level fragment with a single new conversion rule, in the analysis of
+why Hickey's rules cannot be taken over, and in the model construction
+of Theorem~\ref{thm:standard}. Statements labelled Theorem, Proposition
+or Lemma are proved here, relative to cited results named where they are
+used. Supporting computer-checked material is described in
+Section~\ref{sec:formal}; it does not verify the theory $\VDT$ itself.
+
+\paragraph{Organisation.}
+Section~\ref{sec:hickey} recalls Hickey's rules and the obstruction.
+Section~\ref{sec:rules} presents $\VDT$, and Section~\ref{sec:sst} the
+application to semisimplicial types. Section~\ref{sec:semantics} treats
+models and consistency, and Section~\ref{sec:computation} computation.
+Sections~\ref{sec:comparison} and~\ref{sec:related} compare $\VDT$ with
+other extensions and with the literature.
+
+\subsection{Conventions}\label{sec:conv}
+$\MLTT$ denotes intensional Martin-L\"of type theory with $\Pi$, $\Sigma$,
+$\one$ (each with its judgemental $\eta$-rule), $\mathbf 0$, $+$, $\N$,
+identity types, and cumulative universes $\U_0:\U_1:\U_2$ \`a la Russell.
+$\HoTT$ is $\MLTT$ with the univalence axiom for each universe. The
+judgements are $\Gamma\vdash$, $\Gamma\vdash A\type$,
+$\Gamma\vdash a:A$, $\Gamma\vdash A\equiv B$ and
+$\Gamma\vdash a\equiv b:A$, with the usual presuppositions: every
+derivation of a judgement in context $\Gamma$ contains a derivation of
+$\Gamma\vdash$, and a derivation of $\Gamma,x{:}A\vdash$ contains one of
+$\Gamma\vdash A\type$. We write $\pa,\pb$ for the projections of a
+$\Sigma$-type, $\star$ for the element of $\one$, $\suc$ for successor and
+$\num n$ for the numeral of an external natural number $n$. Face maps are
+strictly monotone maps of finite ordinals, as in~\cite{towers}; $j\into k$
+is their type.
+
+\section{Hickey's rules and the intensional setting}\label{sec:hickey}
+
+\subsection{The rules of Nuprl}
+Hickey~\cite[\S3]{hickey} writes $\{f\mid x{:}A\to B\}$ for the type of
+functions $f$ with domain $A$ whose value at $a$ has type $B[f,a]$, where
+$B$ may mention $f$. His example is
+$\{f\mid i{:}\N\to \mathrm{if}\ i>0\ \mathrm{then}\ \{f(i-1)+1,\ldots\}\
+\mathrm{else}\ \N\}$, the increasing sequences. To exclude cycles, $B[f,a]$
+may use $f$ only at arguments below $a$ in a well-founded order. The
+rules (his Table~1), transcribed with $H$ for the hypothesis list,
+include
+\[
+\infrule{Form}{\begin{array}{c}A\in\U_i\qquad {<}\in A\to A\to\U_i\qquad
+\mathrm{WellFounded}(A,<)\\
+H,\,y{:}A,\,g{:}\{f\mid x{:}\{z{:}A\mid z<y\}\to B\}\vdash B[g,y]\in\U_i
+\end{array}}
+{H\vdash\{f\mid x{:}A\to B\}\in\U_i}
+\]
+\[
+\infrule{Intro}{H\vdash\{f\mid x{:}A\to B\}\in\U_i\qquad
+H,\,b{:}A\vdash t[b]\in B[\lambda x.t,\,b]}
+{H\vdash\lambda x.t\in\{f\mid x{:}A\to B\}}
+\]
+together with an elimination rule $f(a)\in B[f,a]$ and an extensional
+equality rule. The semantics is in Allen's PER model: typehood and
+membership of $\{f\mid x{:}A\to B\}$ are defined by induction along $<$,
+terms are untyped, and the extract of \textsc{Form} contains a fixed-point
+combinator. Hickey notes that in this theory ``type inference is
+undecidable''. His application is to dependent records; the same use was
+later served in Nuprl by dependent intersection~\cite{kopylov}.
+
+Two features of these rules are essential. In \textsc{Form} the type
+being formed occurs in the context of its own premise, at a smaller
+domain. In \textsc{Intro} the body is checked against a type that
+contains the function being introduced.
+
+\subsection{An obstruction}
+\begin{proposition}\label{prop:circular}
+Let $\mathsf T$ be a type theory with the presuppositions of
+Section~\ref{sec:conv} whose only rule concluding a judgement of the form
+$\Gamma\vdash\{f\mid x{:}A\to B\}\type$ (up to conversion) is
+\textsc{Form}. Then no judgement of this form is derivable in $\mathsf T$.
+\end{proposition}
+\begin{proof}
+Suppose $D_0$ is a derivation of $\Gamma\vdash\{f\mid x{:}A\to B\}\type$.
+By inversion it contains a derivation $D_0'$ of the fourth premise, a
+judgement in the context
+$\Gamma,y{:}A,g{:}\{f\mid x{:}\{z{:}A\mid z<y\}\to B\}$. By the
+presuppositions $D_0'$ contains a derivation of the well-formedness of this
+context, hence a derivation $D_1$ of
+$\Gamma,y{:}A\vdash\{f\mid x{:}\{z{:}A\mid z<y\}\to B\}\type$. So $D_1$ is
+a proper subderivation of $D_0$ whose conclusion is again of the form
+considered. Iterating gives an infinite strictly descending chain of
+subderivations of a finite tree.
+\end{proof}
+The same regress occurs for \textsc{Intro} when equality is typed: the
+type $B[\lambda x.t,b]$ in the premise is well formed only if
+$\lambda x.t$, restricted below $b$, already has the type in the
+conclusion. In Nuprl neither is a defect, because a sequent is meaningful
+whether or not its hypotheses are types and because the semantics supplies
+the induction. In an intensional theory the rules must be reorganised.
+
+\begin{remark}[The motive]\label{rem:motive}
+There is a second, independent difficulty for the application to
+semisimplicial types. If $P_k(X,n)$ denotes the very dependent type of
+partial boundaries at level $k$ and $C_k(X)$ the family of cell types
+used to form it, then $C_k(X)$ is a family \emph{over} $P_k(X,-)$, which
+is formed \emph{from} $C_k(X)$. A definition of $\SST$, $P$ and $C$ by
+recursion on $k$ with the recursor of $\N$ needs a motive, a type of
+which the triple at stage $k$ is an element, and no such type can be
+written with $\Sigma$ and $\Pi$: the type of $C_k(X)$ would have to
+mention $C_k(X)$. If typing is erased, $\beta$-reduction and strict
+associativity of face maps appear to suffice. Such an analysis conceals
+both this point and Proposition~\ref{prop:circular}, since the two
+operations it uses (restriction $\sigma^*b:=\lambda c\,\rho.\,
+b\,c\,(\sigma\circ\rho)$ and truncation) are introduced by
+$\lambda$-abstractions typed against themselves.
+\end{remark}
+
+\subsection{The reorganisation}
+We depart from Hickey's rules in three respects.
+\begin{enumerate}
+\item \emph{Codes instead of a binder.} The family $B$ is not an open type
+expression but an element $F$ of a type $\Spec(r)$ of
+\emph{specifications}, introduced simultaneously with the type
+$\M(r,F,i)$ of very dependent functions that it specifies. The
+well-founded order is the order of $\N$: $r$ bounds the levels at which a
+function is defined. The self-reference of \textsc{Form} becomes the
+unfolding $\Spec(\suc r)\equiv\Sigma(F:\Spec(r)).(\M(r,F,r)\to\U_0)$, in
+which no type occurs in its own premise.
+\item \emph{Restriction instead of self-typed abstraction.} The only
+operation on very dependent functions that the application needs is
+restriction along a map of the index structure. It is a primitive with a
+premise of the ordinary kind.
+\item \emph{Strict functoriality as a rule.} With (1) and (2) every
+equation that the untyped analysis obtains from $\beta$ becomes either a
+computation rule at a successor level or the single equation
+$\res{(\res mf)}g\equiv\res m{(f\cdot g)}$, which we postulate.
+\end{enumerate}
+The result is a theory of very dependent function types in the sense that
+$\M(r,F,i)$ is, in any extensional reading, Hickey's type
+$\{m\mid x{:}A\to B\}$ for $A=\Sigma(s<r).H(i,s)$ ordered by $s$
+(Remark~\ref{rem:reading}). It is not a theory with Hickey's binder.
+
+\section{The theory \texorpdfstring{$\VDT$}{VDT}}\label{sec:rules}
+
+\subsection{Index structures}
+\begin{definition}\label{def:index}
+An \emph{index structure} $\I=(H,\cdot)$ in a context $\Gamma$ consists
+of
+\begin{align*}
+&\Gamma,\,i{:}\N,\,j{:}\N\vdash H(i,j):\U_0,\\
+&\Gamma,\,i,j,k{:}\N,\,f{:}H(i,j),\,g{:}H(j,k)\vdash f\cdot g:H(i,k),
+\end{align*}
+such that
+$\Gamma,\,i,j,k,l{:}\N,\,f{:}H(i,j),\,g{:}H(j,k),\,h{:}H(k,l)\vdash
+(f\cdot g)\cdot h\equiv f\cdot(g\cdot h):H(i,l)$ is derivable.
+\end{definition}
+We think of $i$ as a shape, of $H(i,j)$ as the type of faces of level $j$
+of the shape $i$, and of $f\cdot g$ as the face $g$ of the face $f$. An
+index structure is a semicategory with objects $\N$ whose associativity
+is judgemental. There are no identities, and no well-foundedness
+condition is imposed: the grading by levels in the rules below takes its
+place. The associativity premise is a judgemental equation, so $\I$ is a
+schematic parameter of the rules and not an internal structure; for an
+arbitrary internal semicategory the premise fails.
+
+\subsection{The rules}
+Fix $\Gamma\vdash\I$. We add three constructors, annotated by $\I$ (the
+annotation, and the arguments $r,F,i,j$ of restriction, are omitted when
+clear):
+\[
+\infrule{Spec}{\Gamma\vdash r:\N}{\Gamma\vdash\Spec(r):\U_1}
+\qquad
+\infrule{M}{\Gamma\vdash r:\N\quad\Gamma\vdash F:\Spec(r)\quad
+\Gamma\vdash i:\N}{\Gamma\vdash\M(r,F,i):\U_0}
+\]
+\[
+\infrule{Res}{\Gamma\vdash m:\M(r,F,i)\quad\Gamma\vdash f:H(i,j)}
+{\Gamma\vdash\res mf:\M(r,F,j)}
+\]
+and the following equations, in which $F:\Spec(\suc r)$ in
+(\textsc{M-s}) and (\textsc{Res-s}), $m:\M(\suc r,F,i)$ and $f:H(i,j)$ in
+(\textsc{Res-s}), and $m:\M(r,F,i)$, $f:H(i,j)$, $g:H(j,k)$ in
+(\textsc{Assoc}):
+\begin{align*}
+\textsc{(Spec-0)}\quad&\Spec(0)\equiv\one\\
+\textsc{(Spec-s)}\quad&\Spec(\suc r)\equiv\Sigma(F:\Spec(r)).\,(\M(r,F,r)\to\U_0)\\
+\textsc{(M-0)}\quad&\M(0,F,i)\equiv\one\\
+\textsc{(M-s)}\quad&\M(\suc r,F,i)\equiv\Sigma(m:\M(r,\pa F,i)).\,
+\Pi(f:H(i,r)).\,\pb F\,(\res mf)\\
+\textsc{(Res-s)}\quad&\res mf\equiv\bigl(\res{\pa m}f,\ \lambda(g:H(j,r)).\,
+\pb m\,(f\cdot g)\bigr):\M(\suc r,F,j)\\
+\textsc{(Assoc)}\quad&\res{(\res mf)}g\equiv\res m{(f\cdot g)}:\M(r,F,k)
+\end{align*}
+together with the congruence rules for the three constructors (including
+congruence in $H$ and $\cdot$) and their commutation with substitution:
+$\Spec_{\I}(r)[\sigma]\equiv\Spec_{\I[\sigma]}(r[\sigma])$, and similarly
+for $\M$ and restriction. $\VDT$ is $\MLTT$ with these rules, and
+$\HoTT+\VDT$ is its extension by univalence.
+
+\begin{lemma}\label{lem:wellformed}
+Each of the six equations relates two expressions of the same type (for
+type equations: two types of the same universe).
+\end{lemma}
+\begin{proof}
+For (\textsc{Spec-s}): $\M(r,F,r):\U_0$ by (\textsc{M}), so the right-hand
+side is in $\U_1$. For (\textsc{M-s}): by (\textsc{Spec-s}),
+$\pa F:\Spec(r)$ and $\pb F:\M(r,\pa F,r)\to\U_0$; for $m:\M(r,\pa F,i)$
+and $f:H(i,r)$ we have $\res mf:\M(r,\pa F,r)$, so $\pb F(\res mf):\U_0$,
+and the right-hand side is in $\U_0$ because $H(i,r):\U_0$.
+For (\textsc{Res-s}): by (\textsc{M-s}), $\pa m:\M(r,\pa F,i)$ and
+$\pb m:\Pi(f':H(i,r)).\pb F(\res{\pa m}{f'})$. The first component
+$\res{\pa m}f$ has type $\M(r,\pa F,j)$. For $g:H(j,r)$ the term
+$\pb m(f\cdot g)$ has type $\pb F(\res{\pa m}{(f\cdot g)})$, and the type
+required by (\textsc{M-s}) at shape $j$ is
+$\pb F(\res{(\res{\pa m}f)}g)$. These are equal by (\textsc{Assoc}) at
+level $r$. For (\textsc{Assoc}): both sides have type $\M(r,F,k)$. The
+remaining cases are immediate.
+\end{proof}
+The proof shows how the rules depend on each other: (\textsc{Res-s}) at
+level $\suc r$ is well typed only by (\textsc{Assoc}) at level $r$. This
+is the dependency that a definition by the recursor of $\N$ cannot
+express, since the step of a recursion cannot assume a judgemental
+equation about the previous stage.
+
+\begin{remark}[Postulated and derived equations]\label{rem:derived}
+The six displayed equations are postulated. The following are derived.
+(i) $\res mf\equiv\star$ for $m:\M(0,F,i)$, by (\textsc{M-0}) and
+$\eta$ for $\one$. (ii) Truncation commutes with restriction,
+$\pa(\res mf)\equiv\res{\pa m}f$, and restriction is precomposition on the
+top level, $\pb(\res mf)\,g\equiv\pb m\,(f\cdot g)$; both from
+(\textsc{Res-s}). (iii) At every numeral $r=\num n$, (\textsc{Assoc}) is
+derivable from the other five rules and strict associativity of $\I$
+(Proposition~\ref{prop:numerals}). Hence (\textsc{Assoc}) at a
+\emph{variable} $r$ is the only rule that is not the unfolding of a
+recursive definition. No $\eta$-rule is added; the $\eta$-rules of
+$\Sigma$, $\Pi$ and $\one$ in the base theory are used.
+\end{remark}
+
+\begin{remark}[Reading as very dependent functions]\label{rem:reading}
+For $m:\M(r,F,i)$, $s<r$ and $f:H(i,s)$ write $m@_sf$ for
+$\pb(\pa^{\,r-s-1}m)\,f$ and $F_s$ for $\pb(\pa^{\,r-s-1}F)$. Then
+\[ m@_sf\ :\ F_s\bigl(\res{(\pa^{\,r-s}m)}f\bigr), \]
+so $m$ is a function on the pairs $(s,f)$ whose value at $(s,f)$ has a
+type depending on the values of $m$ at the pairs $(s',f\cdot g)$ with
+$s'<s$: a very dependent function over the well-founded order of levels,
+with $B[m,(s,f)]:=F_s(\res{(\pa^{r-s}m)}f)$. For a variable $r$ the
+iterated projections are not expressible uniformly; the rules give the
+top level $s=r-1$ and truncation $\pa$ instead. By
+Remark~\ref{rem:derived}(ii), $(\res mf)@_sg\equiv m@_s(f\cdot g)$:
+restriction is precomposition.
+\end{remark}
+
+\begin{remark}[Universes]\label{rem:universes}
+$\M(r,F,i)$ is small and $\Spec(r)$ is one universe higher, as for
+ordinary families of small types. The rules may be stated at every level:
+for $H$ valued in $\U_\ell$ one obtains $\Spec^\ell(r):\U_{\ell+1}$ and
+$\M^\ell(r,F,i):\U_\ell$. We use $\ell=0$ only.
+\end{remark}
+
+\subsection{Alternatives}\label{sec:alternatives}
+We compare the chosen formulation with several alternatives.
+\begin{description}
+\item[Hickey's binder.] Excluded by Proposition~\ref{prop:circular}
+unless presuppositions are abandoned; its natural semantics is
+realisability over untyped terms.
+\item[Application at every level as primitive.] One may take $m@_cf$ for
+a co-level $c$ as elimination form, with truncation $w$ and restriction
+as further primitives and equations $(\res mf)@_cg\equiv m@_c(f\cdot g)$,
+$w(\res mf)\equiv\res{(w\,m)}f$ and (\textsc{Assoc}). With $\eta$ this is
+inter-derivable with our rules ($w=\pa$, $m@_{\mathsf{top}}=\pb m$); it
+has more rules and the same new equation.
+\item[Telescopes of internal length.] For $H(i,j):=\one$ the type
+$\Spec(r)$ is the type of telescopes of length $r$ and $\M(r,F,i)$ its
+type of elements. In this case all three constants are \emph{definable in
+$\MLTT$} by recursion on $r$, with $\res mf:=m$, and all six equations
+hold (using $\eta$ for $\one$ and $\Sigma$). Telescopes indexed by an
+internal number therefore add nothing; the content of $\VDT$ is strict
+functoriality in a non-trivial index structure.
+\item[Limits of towers.] The axiom that countable towers of fibrations
+have fibrant limits ((A2) of~\cite{acks}) provides the type of
+\emph{all} semisimplicial types from the tower of truncated ones. It does
+not provide the tower as an internally indexed family, and we do not know
+how to derive (\textsc{Assoc}) from it. Conversely the limit is available
+in $\HoTT+\VDT$ as a homotopy limit over $\N$.
+\item[A strict equality type.] Homotopy type system~\cite{voevodsky} and
+two-level type theory with axioms (A1), (A5) of~\cite{acks} prove
+(\textsc{Assoc}) by induction with a reflected strict equality
+(Theorem~\ref{thm:twolevel}). $\VDT$ is the fragment that this particular
+induction needs, with no second level, no strict equality type and no
+fibrancy judgement.
+\item[Several objects per level.] Replacing the shapes $\N$ by a family
+of types $\mathrm{Ob}(r)$ and (\textsc{Spec-s}) by
+$\Sigma(F:\Spec(r)).\Pi(x:\mathrm{Ob}(r)).(\M(r,F,x)\to\U_0)$ gives
+Reedy fibrant diagrams over general $\N$-graded inverse structures. The
+results below extend with notational changes only; we omit the details.
+\end{description}
+
+\section{Semisimplicial types}\label{sec:sst}
+
+\subsection{The index structure of faces}
+Let $\mathrm{Fin}:\N\to\U_0$ be the standard finite types with their
+strict order ${<}$ defined by recursion, and
+\[ j\into k\ :=\ \Sigma(f:\mathrm{Fin}\,j\to\mathrm{Fin}\,k).\,
+\Pi(x,y:\mathrm{Fin}\,j).\,(x<y)\to(f\,x<f\,y). \]
+Composition is defined with projections:
+\[ f\circ g:=\bigl(\lambda x.\,\pa f(\pa g\,x),\ \lambda x\,y\,h.\,\pb
+f\,(\pa g\,x)\,(\pa g\,y)\,(\pb g\,x\,y\,h)\bigr). \]
+\begin{lemma}[cf.\ {\cite[Prop.~9.2.1]{kraus}}]\label{lem:delta}
+Composition of strictly monotone maps is judgementally associative in
+$\MLTT$. Hence
+\[ H(i,j):=(\suc j\into\suc i),\qquad f\cdot g:=f\circ g \]
+is an index structure $\Delta_+$ in the empty context.
+\end{lemma}
+\begin{proof}
+Both components of $(f\circ g)\circ h$ and $f\circ(g\circ h)$ reduce by
+$\beta$ and the projection rules to the same term. (Kraus defines
+composition on pairs and uses $\eta$ for $\Sigma$; the file
+\src{Numerals.agda} checks the present form by \src{refl}.)
+\end{proof}
+Thus $H(i,j)$ is the type of $j$-dimensional faces of the $i$-simplex;
+it is empty for $j>i$ and contains the identity for $j=i$.
+
+\subsection{Definability}
+\begin{theorem}\label{thm:sst}
+In $\VDT$, with $\I=\Delta_+$, let
+\[ \SST:=\lambda(n:\N).\,\Spec(n),\qquad
+\Mat:=\lambda(n:\N)(S:\Spec(n)).\,\M(n,S,n). \]
+Then
+\begin{enumerate}
+\item $\vdash\SST:\N\to\U_1$ and
+$\vdash\Mat:\Pi(n:\N).\,\SST\,n\to\U_0$;
+\item $\vdash\SST\,0\equiv\one$ and
+$n{:}\N\vdash\SST(\suc n)\equiv\Sigma(S:\SST\,n).\,(\Mat\,n\,S\to\U_0)$;
+\item $\vdash\Mat\,0\,\star\equiv\one$, and for
+$S\equiv(S',A):\SST(\suc n)$,
+\[\Mat\,(\suc n)\,S\equiv\Sigma(m:\M(n,S',\suc n)).\,
+\Pi(f:\suc n\into\suc(\suc n)).\,A(\res mf).\]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(1) The derivation of the first judgement is
+\[
+\dfrac{\dfrac{\dfrac{}{n{:}\N\vdash n:\N}}{n{:}\N\vdash\Spec(n):\U_1}
+\ \textsc{(Spec)}}{\vdash\lambda n.\Spec(n):\N\to\U_1}
+\]
+and for the second, from $n{:}\N,S{:}\Spec(n)\vdash n:\N$ and
+$\vdash S:\Spec(n)$ in the same context, rule (\textsc{M}) gives
+$\M(n,S,n):\U_0$, and two abstractions conclude; the type
+$\Pi(n:\N).\SST\,n\to\U_0$ is well formed and equal to
+$\Pi(n:\N).\Spec(n)\to\U_0$ by $\beta$. These are finite derivations. They
+do not use the recursor of $\N$: the recursion is carried by the
+constants. (2) By $\beta$, (\textsc{Spec-0}), and (\textsc{Spec-s})
+followed by $\beta$-expansion of $\SST\,n$ and $\Mat\,n\,S$. (3) By
+$\beta$, (\textsc{M-0}), and (\textsc{M-s}) with $\pa S\equiv S'$,
+$\pb S\equiv A$, $H(\suc n,n)\equiv(\suc n\into\suc(\suc n))$.
+\end{proof}
+
+\begin{example}[Levels $1$, $2$, $3$]\label{ex:low}
+Let $S_3\equiv(((\star,V),E),T):\SST\,\num3$ and write $V$ also for
+$V\star$. Unfolding with (\textsc{M-s}), (\textsc{M-0}) and
+(\textsc{Res-s}) gives, definitionally,
+\begin{align*}
+\Mat\,\num1\,(\star,V)&\equiv\Sigma(\_:\one).\,(\num1\into\num2)\to V,\\
+\Mat\,\num2\,((\star,V),E)&\equiv
+\Sigma(b:\Sigma(\_:\one).\,(\num1\into\num3)\to V).\\
+&\qquad\Pi(e:\num2\into\num3).\ E\,(\star,\lambda v.\,\pb b\,(e\circ v)),\\
+\Mat\,\num3\,S_3&\equiv\Sigma(b:\M(\num2,((\star,V),E),\num3)).\
+\Pi(t:\num3\into\num4).\\
+&\qquad T\,\bigl((\star,\lambda v.\,\pb(\pa b)(t\circ v)),\
+\lambda e.\,\pb b\,(t\circ e)\bigr),
+\end{align*}
+where $\M(\num2,((\star,V),E),\num3)\equiv\Sigma(b':\Sigma(\_:\one).
+(\num1\into\num4)\to V).\Pi(e:\num2\into\num4).E(\star,\lambda v.\pb
+b'(e\circ v))$. Since $(\num1\into\num2)$ has two elements and
+$(\num1\into\num3)$, $(\num2\into\num3)$ have three, function
+extensionality gives equivalences
+\[ \Mat\,\num1\,S\simeq V\times V,\qquad
+\Mat\,\num2\,S\simeq\Sigma(x_0,x_1,x_2:V).\,E(x_0,x_1)\times
+E(x_0,x_2)\times E(x_1,x_2), \]
+and $\Mat\,\num3\,S$ is equivalent to the type of four points, six edges
+and four triangles forming the boundary of a tetrahedron. The three
+displayed definitional unfoldings are checked in Agda at the numerals,
+where by Proposition~\ref{prop:numerals} nothing beyond $\MLTT$ is
+involved (\src{Numerals.agda}); the equivalences with the curried forms
+are routine and are not formalised.
+\end{example}
+
+\subsection{Agreement at every numeral}\label{sec:numerals}
+For an external number $n$ and an index structure $\Gamma\vdash\I$ define
+in $\MLTT$, by external recursion on $n$,
+\begin{align*}
+S_0&:=\one,\qquad M_0(F,i):=\one,\qquad \rho_0(m,f):=\star,\\
+S_{n+1}&:=\Sigma(F:S_n).\,(M_n(F,\num n)\to\U_0),\\
+M_{n+1}(F,i)&:=\Sigma(m:M_n(\pa F,i)).\,\Pi(f:H(i,\num n)).\,
+\pb F(\rho_n(m,f)),\\
+\rho_{n+1}(m,f)&:=(\rho_n(\pa m,f),\ \lambda g.\,\pb m\,(f\cdot g)).
+\end{align*}
+\begin{proposition}\label{prop:numerals}
+For every external $n$:
+\begin{enumerate}
+\item In $\MLTT$, $\Gamma\vdash S_n:\U_1$;
+$\Gamma,F{:}S_n,i{:}\N\vdash M_n(F,i):\U_0$;
+for $m:M_n(F,i)$ and $f:H(i,j)$, $\rho_n(m,f):M_n(F,j)$; and
+$\rho_n(\rho_n(m,f),g)\equiv\rho_n(m,f\cdot g)$.
+\item In $\VDT$, $\Spec(\num n)\equiv S_n$,
+$\M(\num n,F,i)\equiv M_n(F,i)$ and $\res mf\equiv\rho_n(m,f)$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(1) By induction on $n$; the four statements are proved together. The
+case $0$ uses $\eta$ for $\one$. In the step, $M_{n+1}$ is well formed
+because $\rho_n(m,f):M_n(\pa F,\num n)$ for $f:H(i,\num n)$. The term
+$\rho_{n+1}(m,f)$ is well typed because $\pb m(f\cdot g)$ has type
+$\pb F(\rho_n(\pa m,f\cdot g))$, which is
+$\pb F(\rho_n(\rho_n(\pa m,f),g))$ by the fourth statement at $n$. For
+the fourth statement at $n+1$, both sides are pairs. Their first
+components agree by the hypothesis. Their second components are
+$\lambda h.(\lambda g'.\pb m(f\cdot g'))(g\cdot h)$ and
+$\lambda h.\pb m((f\cdot g)\cdot h)$, equal by $\beta$ and
+associativity of $\I$. (2) By induction on $n$, from the unfolding rules,
+the congruence rules, and for restriction (\textsc{Res-s}) and
+$\eta$ for $\one$.
+\end{proof}
+For $\I=\Delta_+$ the types $S_n$ are the types of $n$-truncated
+semisimplicial types in the form in which they can be generated for each
+numeral~\cite[\S9.2]{kraus}, with matching objects $M_n(F,\num n)$. Part
+(2) is the correctness of $\SST$ at all numerals. It is a
+metatheorem by external induction, and it uses $\eta$ for $\Sigma$ and
+$\one$ and no extensionality principle. Part (1) shows that
+(\textsc{Assoc}) is admissible at each numeral, which is the sense in
+which the failure for a variable level is a failure of uniformity only.
+
+\begin{remark}\label{rem:reedy}
+We do not prove here that $S_n$ is equivalent to the type of Reedy
+fibrant diagrams over the $n$-truncated semisimplex category in the sense
+of~\cite[\S4]{acks}; we expect this to be routine in two-level type
+theory. Other index structures give other shapes: with $H(i,j)$ the
+faces of cubes one obtains semicubical types, and with two parallel
+arrows in each degree globular types.
+\end{remark}
+
+\section{Semantics and consistency}\label{sec:semantics}
+
+\subsection{Models with standard natural numbers}
+A \emph{model} is a category with families with a hierarchy of type
+classifiers $\Ty_0\subseteq\Ty_1\subseteq\Ty_2$ and the structure
+interpreting the type formers of $\MLTT$, stable under substitution on the
+nose, in the sense of~\cite[Def.~2.4, 2.5]{acks}; $\U_\ell\in\Ty_{\ell+1}$
+represents $\Ty_\ell$. As there, we take the syntax to be the initial
+model, so that an interpretation of an extension by constructors and
+equations is the same as the corresponding structure on a model. A
+\emph{model of $\VDT$} is a model with operations $\Spec$, $\M$ and
+restriction, for every context $\Gamma$ and every index structure over
+$\Gamma$ in the model, satisfying the six equations and stable under
+substitution.
+
+For an object $\Gamma$ of a model and $n\in\omega$ let
+$\iota_n:=\langle\mathrm{id}_\Gamma,\num n\rangle:\Gamma\to\Gamma.\N$.
+\begin{definition}\label{def:standard}
+A model is \emph{$\N$-standard} if for every $\Gamma$, every level $\ell$
+and every $A\in\Ty_\ell(\Gamma.\N)$ the maps
+\[ \Ty_\ell(\Gamma.\N)\to\prod_{n\in\omega}\Ty_\ell(\Gamma),\quad
+B\mapsto(B[\iota_n])_n,\qquad
+\Tm(\Gamma.\N,A)\to\prod_{n\in\omega}\Tm(\Gamma,A[\iota_n]),\quad
+t\mapsto(t[\iota_n])_n \]
+are bijections.
+\end{definition}
+The condition says that $\Gamma.\N$ is the coproduct of countably many
+copies of $\Gamma$, also with respect to types and terms. It fails in the
+syntactic model.
+
+\begin{theorem}\label{thm:standard}
+Every $\N$-standard model of $\MLTT$ carries the structure of a model of
+$\VDT$, with the same underlying model. In particular every $\N$-standard
+model of $\HoTT$ is a model of $\HoTT+\VDT$.
+\end{theorem}
+\begin{proof}
+Let $\I$ be an index structure over $\Gamma$ in the model. By
+Proposition~\ref{prop:numerals}(1) and soundness of the interpretation of
+$\MLTT$, for each $n\in\omega$ there are
+\begin{gather*} S_n\in\Ty_1(\Gamma),\qquad
+\widehat M_n\in\Tm(\Gamma,\,S_n\to\N\to\U_0),\\
+\widehat\rho_n\in\Tm\bigl(\Gamma,\,\Pi(F{:}S_n)(i,j{:}\N).\,
+\widehat M_n F i\to H(i,j)\to\widehat M_n F j\bigr),
+\end{gather*}
+the interpretations of $S_n$, $\lambda F\,i.M_n(F,i)$ and
+$\lambda F\,i\,j\,m\,f.\rho_n(m,f)$. They satisfy the defining equations
+of Section~\ref{sec:numerals} and the associativity equation, and for
+$\sigma:\Delta\to\Gamma$ the objects defined from $\I[\sigma]$ over
+$\Delta$ are the reindexings along $\sigma$ of those over $\Gamma$.
+
+By $\N$-standardness there is a unique $S\in\Ty_1(\Gamma.\N)$ with
+$S[\iota_n]=S_n$ for all $n$. The type $S\to\N\to\U_0$ over $\Gamma.\N$
+restricts along $\iota_n$ to $S_n\to\N\to\U_0$, so there is a unique term
+$\widehat M$ of it with $\widehat M[\iota_n]=\widehat M_n$; likewise a
+unique $\widehat\rho$ of the corresponding type over $\Gamma.\N$ with
+$\widehat\rho[\iota_n]=\widehat\rho_n$. For $r\in\Tm(\Gamma,\N)$ put
+\[ \Spec(r):=S[\langle\mathrm{id},r\rangle],\qquad
+\M(r,F,i):=\widehat M[\langle\mathrm{id},r\rangle]\,F\,i,\qquad
+\res mf:=\widehat\rho[\langle\mathrm{id},r\rangle]\,F\,i\,j\,m\,f. \]
+The typing rules hold by construction.
+
+\emph{Equations.} Each of the six equations, for the generic level (the
+last variable of $\Gamma.\N$) and after abstracting the remaining
+variables by $\lambda$, is an equation between two elements of
+$\Ty_1(\Gamma.\N)$ or between two terms over $\Gamma.\N$; for
+(\textsc{Spec-0}) and (\textsc{M-0}) it is an equation over $\Gamma$. By
+the injectivity half of $\N$-standardness it suffices to verify the
+equation after reindexing along each $\iota_n$. Since
+$\suc[\iota_n]=\num{n+1}$ and all type formers are stable under
+reindexing, the reindexed equations are: $S_{n+1}=\Sigma(F{:}S_n).
+(\widehat M_nF\,\num n\to\U_0)$, the defining equations of
+$\widehat M_{n+1}$ and $\widehat\rho_{n+1}$, and associativity of
+$\widehat\rho_n$. These hold by the first paragraph. The equations for an
+arbitrary $r$ follow by reindexing along $\langle\mathrm{id},r\rangle$.
+
+\emph{Stability.} For $\sigma:\Delta\to\Gamma$, the type
+$S^\Gamma[\sigma.\N]$ over $\Delta.\N$ restricts along $\iota_n^\Delta$ to
+$S_n^\Gamma[\sigma]=S_n^\Delta$, so it equals $S^\Delta$ by uniqueness;
+the same argument applies to $\widehat M$ and $\widehat\rho$. Hence the
+three operations commute with substitution. The congruence rules hold
+because the operations are functions of the semantic index structure.
+\end{proof}
+The proof is complete relative to the soundness of $\MLTT$ in models and
+to the convention on syntax above. It uses no homotopy theory: fibrancy
+of $\M(r,F,i)$ is not an issue, because at each standard level it is
+built from $\Sigma$ and $\Pi$, and the model has no other levels.
+
+\begin{proposition}\label{prop:sset}
+The simplicial model, in the form described in~\cite[\S2.5.1]{acks}
+after~\cite{kl}, is $\N$-standard.
+\end{proposition}
+\begin{proof}
+In this model contexts are simplicial sets, a type of level $\ell$ over
+$\Gamma$ is an $\ell$-small presheaf on the category of elements of
+$\Gamma$ whose projection to $\Gamma$ is a Kan fibration, terms are
+sections, and $\N$ is the discrete simplicial set $\omega$, so that
+$\Gamma.\N=\coprod_{n\in\omega}\Gamma$ with coprojections $\iota_n$. The
+category of elements of a coproduct is the disjoint union of the
+categories of elements, so a presheaf on it is a family of presheaves.
+A map into $\coprod_n\Gamma$ is a Kan fibration if and only if each of its
+restrictions to a summand is one, because horns and simplices are
+connected. A section over a coproduct is a family of sections.
+\end{proof}
+The existence of this model, with its strictly stable type formers,
+universes and univalence, is taken from~\cite{kl,acks}.
+
+\subsection{Interpretation in two-level type theory}
+Let $\mathsf{2LTT}^{+}$ be two-level type theory~\cite{acks} with
+equality reflection for the outer (strict) equality, axiom (A5)
+of~\cite[\S2.4]{acks}, and the following instance of their axiom (A1):
+the canonical map $c:\Ns\to\N$ from the outer to the inner natural
+numbers, defined by outer recursion, has an inverse $c^{-1}$. The inner
+level of $\mathsf{2LTT}^{+}$ contains $\HoTT$.
+
+\begin{theorem}\label{thm:twolevel}
+There is an interpretation of $\HoTT+\VDT$ in $\mathsf{2LTT}^{+}$ that is
+the identity on $\HoTT$ and sends types to inner types. Consequently, if
+$\mathsf{2LTT}^{+}$ does not prove the inner empty type inhabited, then
+neither does $\HoTT+\VDT$.
+\end{theorem}
+\begin{proof}
+Let $\I$ be an index structure in a context of inner types. By outer
+recursion on $n:\Ns$ define an element $D(n)$ of the outer $\Sigma$-type
+of quadruples $(\widehat S,\widehat M,\widehat\rho,\alpha)$ with
+$\widehat S:\U_1$ an inner type,
+$\widehat M:\widehat S\to\N\to\U_0$,
+$\widehat\rho$ a restriction operation as in
+Theorem~\ref{thm:standard}, and $\alpha$ an element of the outer type
+stating that $\widehat\rho(\widehat\rho(m,f),g)$ and
+$\widehat\rho(m,f\cdot g)$ are strictly equal for all $m,f,g$. The
+clauses are those of Section~\ref{sec:numerals} with $\num n$ replaced by $c(n)$. In the
+successor clause the second component of $\widehat\rho$ is well typed by
+reflecting $\alpha$ of the previous stage, and the new $\alpha$ is proved
+as in Proposition~\ref{prop:numerals}(1), using strict function
+extensionality, which follows from reflection and $\eta$. The types
+$\widehat S$ and $\widehat MFi$ are inner because they are formed by
+inner $\one$, $\Sigma$, $\Pi$ and $\U_0$ from inner types; elimination of
+$\Ns$ into the outer universe of such data is permitted. Now set
+$\Spec(r):=\widehat S_{D(c^{-1}r)}$, and similarly for $\M$ and
+restriction. The equations at $0$ hold because $c^{-1}(0)$ is strictly
+equal to $0^{\mathsf s}$, those at a successor because $c^{-1}(\suc r)$ is
+strictly equal to $\suc^{\mathsf s}(c^{-1}r)$ and $c(c^{-1}r)$ to $r$, and
+(\textsc{Assoc}) because of $\alpha$; by reflection all hold judgementally.
+Commutation with substitution holds because the definitions are
+syntactic. The rules of $\HoTT$ are interpreted by themselves.
+\end{proof}
+The first half of this construction, the recursion over $\Ns$ with
+transport along $\alpha$ in place of reflection and with strict function
+extensionality as a hypothesis, is checked in Agda's two-level mode
+(\src{VDTTwoLevel.agda}, Section~\ref{sec:formal}). The second half uses
+$c^{-1}$, which is the axiom; Agda's two-level mode does not provide it.
+
+\begin{remark}\label{rem:a3}
+The weaker axioms (A2) and (A3) of~\cite{acks} (fibrant limits of
+countable towers; cofibrancy of $\Ns$) do not obviously suffice for
+Theorem~\ref{thm:twolevel}, since they give no way to reindex a family
+over $\Ns$ along the inner $\N$. We expect, but have not proved, that
+under (A3) the family $r\mapsto\Pi(n:\Ns).\,(c\,n=r)\to\widehat S_{D(n)}$
+satisfies the statement of Theorem~\ref{thm:sst}(2) up to equivalence
+instead of judgementally.
+\end{remark}
+
+\subsection{Consequences}
+\begin{corollary}\label{cor:consistent}
+$\HoTT+\VDT$ is consistent, and remains so with the law of excluded
+middle for propositions and the axiom of choice for sets, relative to the
+set theory in which the simplicial model is constructed.
+\end{corollary}
+\begin{proof}
+By Theorem~\ref{thm:standard} and Proposition~\ref{prop:sset} the
+simplicial model is a model of $\HoTT+\VDT$. The axiom of choice holds
+in it~\cite[Exercise~7.8]{hott}, and choice implies excluded
+middle~\cite[\S10.1.5]{hott}. Its empty type has no element.
+\end{proof}
+This separates $\VDT$ from the parametricity axiom of
+Lord~\cite{lord}, which is reported to refute weak excluded middle: $\VDT$
+does not imply it. Higher inductive types are interpreted in the
+simplicial model~\cite{ls}; their structure is independent of the
+structure added in Theorem~\ref{thm:standard}, so they may be added as
+well. We have not examined whether the cubical set models are
+$\N$-standard in the sense of Definition~\ref{def:standard}, though their
+natural numbers are also constant presheaves, nor the models in general
+$(\infty,1)$-toposes~\cite{shulman-topos}, where the natural numbers
+object need not be a strict coproduct.
+
+Conservativity is not settled by the above. Two-level type theory without
+(A1)--(A3) is conservative over $\HoTT$~\cite[Prop.~2.18,
+2.19]{acks}, after~\cite[Thm.~3.2.14]{capriotti}, but the presheaf models
+used in the proof do not validate (A1)--(A3)~\cite[\S2.5.3]{acks}, and
+Theorem~\ref{thm:twolevel} needs (A1) for $\N$.
+
+\section{Computation}\label{sec:computation}
+The rules have an evident computational reading. Orient the unfolding
+equations from left to right, replace (\textsc{Res-s}) by its three
+consequences
+\[ \res{(a,c)}f\to(\res af,\ \lambda g.\,c\,(f\cdot g)),\qquad
+\pa(\res mf)\to\res{\pa m}f,\qquad
+\pb(\res mf)\,g\to\pb m\,(f\cdot g), \]
+and orient (\textsc{Assoc}) as $\res{(\res mf)}g\to\res m{(f\cdot g)}$.
+\begin{proposition}\label{prop:critical}
+Modulo the conversion of the base theory and associativity of $\I$, the
+critical pairs among these rules are joinable.
+\end{proposition}
+\begin{proof}
+The overlaps of the pairing rule with the two projection rules are
+immediate. There are four others. (i) $\res{(\res{(\res mf)}g)}h$ reduces to
+$\res{\res m{(f\cdot g)}}h\to\res m{((f\cdot g)\cdot h)}$ and to
+$\res{(\res mf)}{(g\cdot h)}\to\res m{(f\cdot(g\cdot h))}$. (ii)
+$\res{(\res{(a,c)}f)}g$ reduces to $\res{(a,c)}{(f\cdot g)}\to
+(\res a{(f\cdot g)},\lambda h.c((f\cdot g)\cdot h))$ and to
+$(\res{(\res af)}g,\lambda h.(\lambda g'.c(f\cdot g'))(g\cdot h))$; the
+first components are joined by (\textsc{Assoc}), the second by $\beta$.
+(iii) $\pa(\res{(\res mf)}g)$ reduces to $\pa(\res m{(f\cdot g)})\to
+\res{\pa m}{(f\cdot g)}$ and to $\res{\pa(\res mf)}g\to
+\res{(\res{\pa m}f)}g\to\res{\pa m}{(f\cdot g)}$. (iv) Similarly for
+$\pb(\res{(\res mf)}g)\,h$, with normal form $\pb m\,(f\cdot g\cdot h)$.
+\end{proof}
+Proposition~\ref{prop:critical} does not establish normalisation. The reduction
+(\textsc{Assoc}) strictly decreases the number of restrictions and is
+non-linear only through the implicit annotations. New neutral forms are
+$\Spec(r)$, $\M(r,F,i)$ and $\res mf$ for a neutral $r$. For a closed $r$
+that evaluates to a numeral, Proposition~\ref{prop:numerals}(2) removes
+all three constants.
+\begin{conjecture}\label{conj:canon}
+(a) $\MLTT+\VDT$ (without axioms) has canonicity: every closed term of
+type $\N$ is convertible to a numeral. (b) For index structures whose
+associativity holds by $\beta\eta$, such as $\Delta_+$, $\MLTT+\VDT$ is
+normalising and its type checking is decidable.
+\end{conjecture}
+Part (b) for $\Delta_+$, with univalence as an axiom, is the decidability
+clause of the conjecture of Capriotti and Kraus for this rule set; it is
+their conjecture, and we have not proved it. For (a) we expect the usual
+gluing argument to extend, because the glued predicate at a closed level
+provides its numeral. In contrast, Hickey's system has untyped terms and
+undecidable typing, and its introduction rule would require, in an
+implementation, checking a body against a type that contains the body.
+Our rules avoid this at a price: there is no general
+$\lambda$-abstraction for very dependent functions. Elements of
+$\M(\suc r,F,i)$ are introduced by pairing a truncation with a top level,
+as in a telescope, and the function-like behaviour is confined to
+restriction.
+
+We conclude with two remarks. First, $\Spec$ and $\M$ resemble an
+inductive--recursive definition over $\N$~\cite{dybjer-setzer}, but they
+are not one: the difficulty is not the simultaneous definition of a type
+and a family, which the recursor handles through a $\Sigma$-type, but the
+judgemental equation (\textsc{Assoc}) that the step needs. Secondly, in a
+cubical type theory~\cite{cchm} the Kan operations of $\M(r,F,i)$ at a
+neutral $r$ would have to be specified, compatibly with the unfolding at
+a successor, and restriction would have to commute with them
+judgementally for (\textsc{Res-s}) to be stable. We have not investigated
+whether this can be arranged, and consider it the main obstacle to
+\emph{homotopy} canonicity for $\HoTT+\VDT$.
+
+\section{Comparison with other extensions}\label{sec:comparison}
+Table~\ref{tab:comparison} places $\VDT$ among the extensions of type
+theory in which a type or family of semisimplicial types has been
+obtained. The entries for the constructions of 2026 are based on the
+abstracts and repository descriptions of those works, which are
+unreviewed at the time of writing, and have not been verified
+independently. A question mark indicates that the answer is not known
+to us.
+
+\begin{table}[ht]\footnotesize
+\begin{tabular}{@{}>{\raggedright}p{0.15\textwidth}>{\raggedright}p{0.19\textwidth}>{\raggedright}p{0.07\textwidth}>{\raggedright}p{0.07\textwidth}>{\raggedright}p{0.12\textwidth}>{\raggedright}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}@{}}
+\toprule
+Extension & What is added & With UA & With LEM & Compu\-tational & Yields SST & Relative to $\VDT$\\
+\midrule
+UIP or set-level hypothesis \cite{herbelin,hr} & uniqueness of identity proofs, or restriction to sets & no (global UIP) & yes & yes & for sets only & incomparable\\
+HTS \cite{voevodsky} & strict equality with reflection, fibrancy & yes & yes & no (reflection) & yes & interprets $\VDT$ (Thm.~\ref{thm:twolevel})\\
+2LTT with (A2)/(A3) \cite{ack,acks,uskuplu} & outer level, strict equality, axiom on $\Ns$ & yes & yes & base theory yes; axioms ? & $\Ns$-indexed; limit type & ? (Rem.~\ref{rem:a3})\\
+Logic-enriched HoTT \cite{part-luo} & equational logic over types, induction principle & ? (no model given) & ? & implemented (Plastic) & yes & ?\\
+Displayed type theory \cite{ks} & modes, display primitive, coinductive types & yes (intended models) & ? & implemented (Narya); normalisation ? & yes, as one coinductive type & ?\\
+Parametricity axiom \cite{lord,aberle} & maps $\U\to A$ into small $A$ are constant & yes & no (refutes WLEM) & no (axiom) & yes (preprint) & not implied by $\VDT$; converse ?\\
+Interval uniformity \cite{buchholtz-u} & small types are null for an interval & yes & ? & no (axiom) & yes (repository) & ?\\
+Choice and sets cover \cite{buchholtz-c} & choice for sets, every type covered by a set & yes & implies LEM & no (axioms) & yes (repository) & ?\\
+Huhnin \cite{huhnin} & Cubical Agda development; hypothesis ? & ? & ? & ? & ? & ?\\
+$\VDT$ (this note) & $\Spec$, $\M$, restriction; one conversion rule & yes & yes & conjectured & yes, $\N$-indexed, judgemental unfolding & ---\\
+\bottomrule
+\end{tabular}
+\caption{Extensions yielding semisimplicial types.}\label{tab:comparison}
+\end{table}
+
+We make three observations. The hypotheses of the choice-based construction are
+classical and, as far as we know, hold in the simplicial model, in which
+case they are jointly consistent with $\VDT$; we know of no implication
+either way. $\VDT$ and the two-level theories provide the
+family with a judgemental successor equation, whereas displayed type
+theory provides the limit type directly. And $\VDT$ is the only entry in
+which the addition is a conversion rule between terms of existing
+shape and nothing else: no axiom, no new judgement form, no second
+equality.
+
+\section{Related work}\label{sec:related}
+\emph{Hickey}~\cite{hickey} introduced very dependent function types,
+with the rules and PER semantics recalled in Section~\ref{sec:hickey},
+for an extensional theory with untyped terms. Our theory differs in all
+structural respects: codes in place of the binder, the order fixed to
+levels in $\N$, restriction in place of general abstraction, typed
+judgemental equality. What is kept is the notion: $\M(r,F,i)$ is a type
+of functions whose codomain at an argument depends on the values at
+smaller arguments (Remark~\ref{rem:reading}).
+
+\emph{Kraus's thesis}~\cite[\S9.2]{kraus} contains the analysis on which
+this note builds: matching objects as functions on faces, the role of
+strictly associative composition, the construction of $\Delta_+$ with
+this property (our Lemma~\ref{lem:delta}), and the conjecture. Rules,
+proofs and semantics are explicitly left there for future work. Our
+main theorem is the definability half of the Capriotti--Kraus conjecture
+made precise for one specific rule set, for which it holds by design,
+together with a model and a relative consistency proof. The decidability
+half remains a conjecture (Conjecture~\ref{conj:canon}).
+
+\emph{Two-level type theory}~\cite{ack,acks} and \emph{HTS}~\cite{voevodsky}
+already define semisimplicial types by recursion over the outer natural
+numbers, and under (A1) for $\N$ this yields an inner family.
+Theorem~\ref{thm:twolevel} shows that $\VDT$ is a fragment of such a
+theory. The model construction of Theorem~\ref{thm:standard} is, in the
+same way, a direct version of the interpretation of outer recursion in
+presheaf models. Capriotti's conservativity theorem~\cite{capriotti} does
+not apply to $\VDT$.
+
+\emph{Other work on very dependent types.} Altenkirch, Kaposi,
+\v{S}inkarovs and V\'egh~\cite{munchhausen} discuss definitions in which
+a term's type mentions the term, citing Hickey, and give a method for
+justifying examples; semisimplicial types are not treated there.
+Herbelin and Ramachandra~\cite{hr2} use the phrase ``very dependent'' for
+the structure of an induction in their formalisation of iterated
+parametricity for sets; no type former is involved. Kuklev~\cite{kuklev}
+sketches ``Reedy types'' for univalent type theory and notes that
+dependent sequences are very dependent functions on $\N$, without a
+semantics or a consistency proof. We are not aware of a formulation of
+very dependent types for an intensional theory together with a proof
+that semisimplicial types are definable and a semantics.
+
+\emph{Constructions from axioms.} The constructions of
+Aberl\'e~\cite{aberle} from the parametricity axiom~\cite{lord}, of
+Buchholtz~\cite{buchholtz-u,buchholtz-c}, of Huhnin~\cite{huhnin}, and
+displayed type theory~\cite{ks,shulman-shortest} are compared in
+Section~\ref{sec:comparison}. Relative to them, $\VDT$ offers
+compatibility with classical principles and a judgemental unfolding; it
+offers no insight into coherence, since it postulates the strict
+equation that those constructions work to avoid or to derive.
+
+\section{Open problems}\label{sec:open}
+\begin{problem}[Computation]\label{prob:comp}
+Prove or refute Conjecture~\ref{conj:canon}. Give cubical rules for
+$\Spec$, $\M$ and restriction with homotopy canonicity.
+\end{problem}
+\begin{problem}[Conservativity]\label{prob:cons}
+Is $\HoTT+\VDT$ conservative over $\HoTT$, in the sense that every type
+of $\HoTT$ inhabited in $\HoTT+\VDT$ is inhabited in $\HoTT$?
+\end{problem}
+We note that a positive answer would not by itself yield semisimplicial
+types in $\HoTT$: the specification of $\SST$ quantifies over all
+external numerals and is not a single type of $\HoTT$.
+\begin{problem}[Derivability]\label{prob:deriv}
+Are there, in $\HoTT$, a family $\SST':\N\to\U_1$, a family $\Mat'$ and
+equivalences $\SST'(\suc n)\simeq\Sigma(S:\SST'n).(\Mat'\,n\,S\to\U_0)$
+such that for every numeral $\SST'\,\num n\simeq S_n$ compatibly? This is
+the problem of semisimplicial types. A weak form of $\VDT$, with
+(\textsc{Assoc}) and the unfolding rules as identifications, is derivable
+from univalence if and only if the answer is positive in a suitably
+coherent sense; we do not make this precise.
+\end{problem}
+\begin{problem}[Strength]\label{prob:strength}
+Determine the relation of $\VDT$ to the axioms (A2), (A3)
+of~\cite{acks}, to displayed type theory, to the parametricity axiom and
+to the choice-based construction. Is $\VDT$ for $\Delta_+$ equivalent to
+$\VDT$ for all index structures? Does $\HoTT+\VDT$ hold, in a suitable
+sense, in every $(\infty,1)$-topos?
+\end{problem}
+
+\section{Formalisation}\label{sec:formal}
+The sources of this note and the accompanying Agda files are available
+at
+\begin{center}
+\url{https://github.com/ericschmid-uchicago/semisimplicial-types}
+\end{center}
+in the directory \src{very-dependent-types}. Its subdirectory \src{agda/}
+contains three files,
+checked with Agda~2.8.0 without libraries. None uses postulates or
+rewrite rules. They support the statements about the extension and its
+interpretation; none is a proof in $\HoTT$, and none verifies the theory
+$\VDT$ with its conversion rule.
+\begin{center}\small
+\begin{tabular}{@{}lp{0.42\textwidth}>{\raggedright}p{0.2\textwidth}l@{}}
+\toprule
+File & Content & Flags & Result\\
+\midrule
+\src{Numerals.agda} & $S_n$, $M_n$, $\rho_n$ and associativity by
+\src{refl} for $n\le3$; the unfoldings of Example~\ref{ex:low} &
+\src{--safe --without-K} & accepted\\
+\src{FailVar.agda} & the same clauses for a variable level &
+\src{--safe --without-K} & rejected\\
+\src{VDTTwoLevel.agda} & the recursion of Theorem~\ref{thm:twolevel} over
+the outer natural numbers for $\Delta_+$, with (\textsc{Assoc}) as a
+strict equality; unfoldings at levels $1$, $2$ &
+\src{--safe --without-K --two-level} & accepted\\
+\bottomrule
+\end{tabular}
+\end{center}
+The file \src{FailVar.agda} is rejected, as intended, at the clause for
+$\rho$: the two sides of (\textsc{Assoc}) are distinct neutral terms, and
+Agda reports the mismatch \src{i != j} of their level arguments. In
+\src{VDTTwoLevel.agda} function extensionality for the strict equality is
+a module parameter. The recursion there is over a type of natural numbers
+declared in \src{SSet}, because Agda's two-level mode does not permit
+elimination of the fibrant natural numbers into \src{SSet}. The inverse
+$c^{-1}$ of Theorem~\ref{thm:twolevel} is therefore not available, and
+that step of the proof is not checked. Owing to the parameter, the
+unfolding at level $3$ does not hold by computation in that file.
+
+\paragraph{Acknowledgements.}
+I thank Anton Setzer and Neil Ghani for their support.
+I am grateful to my partner, Alyssa Van Denburg, and to my mother,
+Kavita Tyler, for their support and encouragement throughout this
+work. I used Anthropic's Claude Code to help with the formulation,
+the proofs and the drafting of the text.
+
+\begin{thebibliography}{99}\footnotesize
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{aberle}
+C.~B. Aberl\'e, Coherence from Cayley: a solution to the coherence
+problem in homotopy type theory (plus one axiom), arXiv:2612.38271, 2026.
+
+\bibitem{ack}
+T.~Altenkirch, P.~Capriotti and N.~Kraus, Extending homotopy type theory
+with strict equality, in \emph{CSL 2016}, LIPIcs 62, 21:1--21:17, 2016.
+arXiv:1604.03799.
+
+\bibitem{munchhausen}
+T.~Altenkirch, A.~Kaposi, A.~\v{S}inkarovs and T.~V\'egh, The
+M\"unchhausen method in type theory, in \emph{TYPES 2022}, LIPIcs 269,
+10:1--10:20, 2023.
+
+\bibitem{acks}
+D.~Annenkov, P.~Capriotti, N.~Kraus and C.~Sattler, Two-level type theory
+and applications, \emph{Math. Structures Comput. Sci.} 33(8), 688--743,
+2023. arXiv:1705.03307.
+
+\bibitem{buchholtz-c}
+U.~Buchholtz, A construction of semi-simplicial types from classical
+principles, repository \url{https://github.com/UlrikBuchholtz/classical-sst},
+December 2026.
+
+\bibitem{buchholtz-u}
+U.~Buchholtz, Semi-simplicial types from a uniformity axiom, repository
+\url{https://github.com/UlrikBuchholtz/uniform-sst}, December 2026.
+
+\bibitem{capriotti}
+P.~Capriotti, \emph{Models of type theory with strict equality}, PhD
+thesis, University of Nottingham. arXiv:1702.04912, 2017.
+
+\bibitem{cchm}
+C.~Cohen, T.~Coquand, S.~Huber and A.~M\"ortberg, Cubical type theory: a
+constructive interpretation of the univalence axiom, in \emph{TYPES
+2015}, LIPIcs 69, 5:1--5:34, 2018. arXiv:1611.02108.
+
+\bibitem{dybjer-setzer}
+P.~Dybjer and A.~Setzer, Induction--recursion and initial algebras,
+\emph{Ann. Pure Appl. Logic} 124, 1--47, 2003.
+
+\bibitem{herbelin}
+H.~Herbelin, A dependently-typed construction of semi-simplicial types,
+\emph{Math. Structures Comput. Sci.} 25(5), 1116--1131, 2015.
+
+\bibitem{hr}
+H.~Herbelin and R.~Ramachandra, A parametricity-based formalization of
+semi-simplicial and semi-cubical sets, \emph{Math. Structures Comput.
+Sci.} 35, e13, 2025. arXiv:2401.00512.
+
+\bibitem{hr2}
+H.~Herbelin and R.~Ramachandra, The very dependent recursive structure of
+iterated parametricity in indexed form, arXiv:2602.12689, 2026.
+
+\bibitem{hickey}
+J.~J. Hickey, Formal objects in type theory using very dependent types,
+in \emph{Third International Workshop on Foundations of Object-Oriented
+Languages (FOOL~3)}, New Brunswick, July 1996.
+\url{https://www.cs.cornell.edu/jyh/papers/fool3/paper.pdf}.
+
+\bibitem{huhnin}
+V.~Huhnin, Cubical Bonak: semi-simplicial and semi-cubical types in
+Cubical Agda, repository \url{https://github.com/olympichek/cubical-bonak},
+2026.
+
+\bibitem{kl}
+K.~Kapulkin and P.~LeF. Lumsdaine, The simplicial model of univalent
+foundations (after Voevodsky), \emph{J. Eur. Math. Soc.} 23(6),
+2071--2126, 2021. arXiv:1211.2851.
+
+\bibitem{ks}
+A.~Kolomatskaia and M.~Shulman, Displayed type theory and semi-simplicial
+types, \emph{Math. Structures Comput. Sci.} 35, e34, 2025.
+arXiv:2311.18781.
+
+\bibitem{kopylov}
+A.~Kopylov, Dependent intersection: a new way of defining records in type
+theory, in \emph{LICS 2003}, 86--95, 2003.
+
+\bibitem{kraus}
+N.~Kraus, \emph{Truncation levels in homotopy type theory}, PhD thesis,
+University of Nottingham, 2015.
+\url{https://nicolaikraus.github.io/docs/thesis_nicolai.pdf}.
+
+\bibitem{kraus-types}
+N.~Kraus, message to the Types mailing list, thread ``Objects in type
+theory'', 15 January 2018.
+\url{https://lists.seas.upenn.edu/pipermail/types-list/2018/001993.html}.
+
+\bibitem{kuklev}
+A.~Kuklev, Reedy types and dependent type families, manuscript,
+\url{https://akuklev.github.io/reedy.pdf}, 2025.
+
+\bibitem{lord}
+J.~Lord, The parametricity axiom, arXiv:2612.30913, 2026.
+
+\bibitem{ls}
+P.~LeF. Lumsdaine and M.~Shulman, Semantics of higher inductive types,
+\emph{Math. Proc. Cambridge Philos. Soc.} 169, 159--208, 2020.
+arXiv:1705.07088.
+
+\bibitem{part-luo}
+F.~Part and Z.~Luo, Semi-simplicial types in logic-enriched homotopy type
+theory, arXiv:1506.04998, 2015.
+
+\bibitem{towers}
+E.~M. Schmid Jr., Semisimplicial towers with 4-truncated fibres and exact
+truncation bounds at every level, manuscript with Agda development,
+December 2026.
+
+\bibitem{shulman-topos}
+M.~Shulman, All $(\infty,1)$-toposes have strict univalent universes,
+arXiv:1904.07004, 2019.
+
+\bibitem{shulman-shortest}
+M.~Shulman, The shortest definition of $(\infty,1)$-category, The
+$n$-Category Caf\'e, 24 December 2026.
+\url{https://golem.ph/category/2026/12/the_shortest_definition_of_1ca.html}.
+
+\bibitem{hott}
+The Univalent Foundations Program, \emph{Homotopy type theory: univalent
+foundations of mathematics}, Institute for Advanced Study, 2013.
+arXiv:1308.0729.
+
+\bibitem{uskuplu}
+E.~Uskuplu, Formalizing two-level type theory with cofibrant exo-nat,
+\emph{Math. Structures Comput. Sci.} 35, e30, 2025. arXiv:2309.09395.
+
+\bibitem{voevodsky}
+V.~Voevodsky, A simple type system with two identity types, unpublished
+note, 2013. \url{https://ncatlab.org/nlab/files/HTS.pdf}.
+\end{thebibliography}
+
+\bigskip
+{\small
+\noindent\hspace*{\parindent}\textsc{University of T\"ubingen,
+Mathematisch-Naturwissenschaftliche Fakult\"at,
+Promotionsfach Informatik}\par
+\noindent\hspace*{\parindent}\textit{Email address}: \texttt{eric.schmid@kodamai.com}\par}
+\end{document}

@@ -1,0 +1,10 @@
+*.agdai
+_build/
+MAlonzo/
+*.aux
+*.log
+*.out
+*.ptb
+.DS_Store
+truncated-towers/latex/*
+!truncated-towers/latex/agda.sty

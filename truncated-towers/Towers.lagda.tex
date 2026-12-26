@@ -1,0 +1,1781 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{amsmath,amsthm}
+\usepackage{amssymb}
+\usepackage[no-math]{fontspec}
+\usepackage[OT1]{fontenc}
+\renewcommand{\rmdefault}{cmr}
+\setsansfont{DejaVuSans}[Extension=.ttf, UprightFont=*, BoldFont=*-Bold,
+  ItalicFont=*-Oblique, BoldItalicFont=*-BoldOblique, Scale=0.82]
+\setmonofont{DejaVuSansMono}[Extension=.ttf, UprightFont=*, BoldFont=*-Bold,
+  ItalicFont=*-Oblique, BoldItalicFont=*-BoldOblique, Scale=0.82]
+% Use the vector section sign from Latin Modern in citations.
+\renewcommand{\S}{{\fontencoding{TS1}\fontfamily{lmr}\selectfont\textsection}}
+\usepackage{agda}
+\usepackage{newunicodechar}
+\newunicodechar{∘}{\ensuremath{\circ}}
+\newunicodechar{↪}{\ensuremath{\hookrightarrow}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\renewcommand{\AgdaCodeStyle}{\small\ttfamily}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Semisimplicial towers with 4-truncated fibres and exact truncation bounds at every level},
+  pdfauthor={Eric Makoto Schmid Jr.}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{construction}[theorem]{Construction}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{question}[theorem]{Question}
+\newcommand{\U}{\mathcal U}
+\newcommand{\N}{\mathbb N}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\refl}{\mathsf{refl}}
+\newcommand{\ap}{\mathsf{ap}}
+\newcommand{\tr}{\mathsf{tr}}
+\newcommand{\faces}[2]{\mathsf I(#1,#2)}
+\newcommand{\iso}{\simeq}
+\newcommand{\pr}{\mathsf{pr}}
+\newcommand{\lev}[1]{\mathsf{isType}_{#1}}
+\newcommand{\Ext}{\mathsf{Extra}}
+\newcommand{\St}{\mathsf{St}}
+\newcommand{\Enc}{\mathsf{Enc}}
+\newcommand{\SST}{\mathsf{S}}
+\newcommand{\src}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{2em}
+
+\title{Semisimplicial towers with 4-truncated fibres\\and exact truncation bounds at every level}
+\author{Eric Makoto Schmid Jr.}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+The construction of semisimplicial types by a single internal recursion
+is a well-known open problem of homotopy type theory. We study one
+approach to it in intensional type theory with a univalent universe,
+without further axioms, and determine precisely how far it reaches.
+
+Our first result is an internally indexed tower of semisimplicial data
+in which vertices, edges and triangles are arbitrary and, in every
+higher dimension, an arbitrary family of small \(4\)-types may depend
+on the full matching object. For each extension the new matching
+objects are identified with the old ones equipped with one dependent
+label per face of the active arity, compatibly with restriction up to
+specified paths. The construction maintains contractible types of
+restriction operations with strictly associative composition; these are
+obtained from three successive tests, each of which lowers the
+truncation level of the type of candidate operations by one, followed
+by a final test yielding contractibility. The third test requires an
+associativity law for the multiplication paths produced by the second.
+
+Our second result is that the truncation bound is sharp for the
+encoding of dependent labels on which the successor rests, and that
+this holds at every truncation level, uniformly in an internal natural
+number: witnesses that are \(r\)-types encode every family precisely
+over \((r+1)\)-types. We also characterise the situation after a single
+unrestricted extension, by a diagonal test and by a factorisation of
+fibre inclusions through \((r+1)\)-types.
+
+All results are formalised in Agda. The construction of semisimplicial types with unrestricted fibres in all
+dimensions remains open.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{The problem}
+
+A semisimplicial type truncated at dimension two consists of a type
+\(A_0\) of points, a family \(A_1\) of lines over pairs of points, and
+a family \(A_2\) of triangle fillers over triples of points equipped
+with three lines. For every externally fixed \(n\) the type of such
+data up to dimension \(n\) is definable using only dependent sums,
+dependent products and a universe. The \emph{problem of semisimplicial
+types}, raised during the special year on univalent foundations at the
+Institute for Advanced Study~\cite{ufias}, asks for a type family
+\(\SST:\N\to\U_1\), indexed by the internal natural numbers, such that
+\(\SST_{n+1}\) is equivalent to the type of pairs of an
+\(S:\SST_n\) and a family of small types over the type of boundaries
+of \(n\)-simplices in \(S\). In the type theory of the
+book~\cite{hott} this is open.
+
+The problem owes its importance to what a solution would make
+available. Complete semi-Segal types provide a notion of
+\((\infty,1)\)-category internal to type
+theory~\cite{capriotti-kraus}, and an internal definition of type
+theory with its standard interpretation would yield semisimplicial
+types~\cite{shulman-eat,kraus-role}. It is solved in several extensions
+of the theory: in the presence of uniqueness of identity
+proofs~\cite{herbelin}, in Voevodsky's homotopy type system and in
+two-level type theory~\cite{ack,acks}, in a logic-enriched type
+theory~\cite{part-luo}, and in displayed type theory~\cite{ks}. Very
+recently it has been solved in homotopy type theory extended by a
+single axiom, in several different ways, as we recall below.
+
+The difficulty can already be seen in dimension three. An edge depends
+on its two endpoints, and a triangle on its three vertices and all
+three edges. A tetrahedron has four triangular faces, and each of its
+six edges occurs in two of them. A construction by induction on the
+dimension must keep these two occurrences compatible when a labelled
+boundary is restricted along a face inclusion. Restriction is then
+functorial only up to a path, the types of the labels in the next
+dimension depend on that path, and arbitrary dependent labels detect
+it. Proving the next instance of functoriality requires a coherence
+between such paths, and so on without end~\cite[\S9.2]{kraus}.
+
+\subsection{The approach}
+
+We do not prove functoriality of restriction. Instead we maintain, for
+each face inclusion \(f\), a small type \(C_f\) of \emph{certified
+restrictions} together with a strictly unital and associative
+composition \(C_f\times C_g\to C_{fg}\) and an action on matching
+objects that respects composition by computation. Each \(C_f\) is
+contractible, so that its centre \(c_f\) is a preferred restriction and
+every identification between composites of centres is itself unique.
+When a family of labels is added, the dependent evidence for a label is
+stored at \emph{every} certified restriction, and restriction of
+labels becomes precomposition. The idea of acting on continuations so
+that composition becomes strict goes back to Cayley's theorem and is
+due in this setting to Aberl\'e~\cite{aberle}.
+
+The burden of the construction is thereby moved to producing, after
+each extension, a new contractible type of operations on the enlarged
+matching objects. We do so by a fixed number of \emph{tests}. A test is
+a family of small types over the candidate operations whose total space
+is contractible; passing to the operations that preserve the test on
+every continuation lowers the truncation level by one and preserves
+strictness of composition. Two tests and a final one suffice when the
+fibres are \(2\)-types, and a third test, which uses an associativity
+law for the comparison paths produced by the second, admits
+\(3\)-types. A device that copies part of the boundary into the data
+raises the bound by one more, to four.
+
+\subsection{Contributions}
+
+\begin{enumerate}
+\item \emph{A tower with \(4\)-truncated fibres}
+(Theorem~\ref{thm:tower}; Sections~\ref{sec:tests}--\ref{sec:rec}
+and~\ref{sec:third}).
+There is an internal family of types of semisimplicial data with
+arbitrary vertices, edges and triangles and with arbitrary families of
+small \(4\)-types in each higher dimension, together with matching
+objects, restrictions, the unit and composition laws, the cocycle
+condition on the latter, and a comparison of each successor with
+ordinary dependent labels. Sections~\ref{sec:tests}--\ref{sec:rec}
+carry out the construction with two tests, for families of
+\(3\)-types, and Section~\ref{sec:third} adds the third test.
+\item \emph{Sharpness of the bound}
+(Theorems~\ref{thm:sharp}, \ref{thm:twin} and~\ref{thm:through};
+Sections~\ref{sec:sharp} and~\ref{sec:twin}). The encoding of labels
+used by the successor with two tests represents every family exactly
+when the parameter that is copied is a \(3\)-type. After one unrestricted
+extension, encodability of all further families is detected by a single
+diagonal family and is equivalent to a factorisation of each fibre
+inclusion through a small \(3\)-type.
+\item \emph{Uniformity in the truncation level}
+(Theorems~\ref{thm:intro-levels} and~\ref{thm:levels};
+Section~\ref{sec:levels}). The statements of the previous item hold
+with an arbitrary level in place of three, as a single theorem
+quantified over an internal natural number. The instance one level
+higher is the one relevant to the successor with three tests.
+\item \emph{A third test}
+(Proposition~\ref{prop:assoc} and Theorem~\ref{thm:third};
+Section~\ref{sec:third}). The multiplication paths produced by the
+second test satisfy an associativity law and a unit law, and these
+suffice to carry out a third test. Together with the relative step
+this yields the bound four of the first item
+(Theorem~\ref{thm:four}).
+\end{enumerate}
+
+We do not obtain semisimplicial types with unrestricted fibres.
+Section~\ref{sec:open} collects the questions that remain.
+
+\subsection{Related work}
+
+\paragraph{Extensions of the theory.}
+Herbelin~\cite{herbelin} gave a construction under uniqueness of
+identity proofs; Herbelin and Ramachandra~\cite{herbelin-ramachandra}
+reorganised it by iterated parametricity, again at the level of sets,
+and observed that each further truncation level requires one further
+coherence condition. Two-level type theory~\cite{ack,acks} and the
+logic-enriched theory of Part and Luo~\cite{part-luo} add a strict
+equality. Kolomatskaia and Shulman~\cite{ks} give a coinductive
+definition in displayed type theory. Altenkirch~\cite{altenkirch,grey}
+studies a syntax of weakenings and thinnings whose interpretation is
+obtained for families of groupoids.
+
+\paragraph{Constructions from one axiom.}
+Aberl\'e~\cite{aberle,aberle-code} constructs \(\infty\)-semicategories
+and semisimplicial types from the universe instance of Lord's
+parametricity axiom~\cite{lord}, compares the result with the finite
+towers in two-level type theory, and studies a subuniverse satisfying
+the axiom, where the semisimplicial case additionally assumes the
+failure of weak excluded middle. Buchholtz gives a construction from a
+uniformity hypothesis for an interval~\cite{buchholtz-uniform} and
+another from the axiom of choice together with the principle that sets
+cover~\cite{buchholtz-classical}, and Huhnin gives one in Cubical Agda
+from a principle equivalent to parametricity~\cite{huhnin}. Shulman and
+Kolomatskaia derive from Aberl\'e's idea a coinductive definition of
+\((\infty,1)\)-semicategories in displayed type
+theory~\cite{shulman-shortest,kolomatskaia-gist}. The present paper
+uses no such axiom. The price is a truncation bound, which arises
+because the decrease in truncation level takes place in a fixed number
+of tests.
+
+\paragraph{Coherence without semisimplicial types.}
+W\"arn~\cite{warn} describes higher groupoids by successive spans, and
+his zigzag construction~\cite{warn-pushouts} characterises path spaces
+of pushouts by a sequential colimit and shows that a pushout of sets is
+a \(1\)-type, a question for which Kraus~\cite{kraus-role} had
+anticipated a role for semisimplicial types.
+
+Our results concern the internal matching objects, restrictions and
+comparison paths specified below. We do not prove a classification of
+external homotopy-coherent diagrams.
+
+\subsection{Organisation}
+
+Section~\ref{sec:tests} introduces tests and the contractible types of
+operations. Section~\ref{sec:relative} constructs the extension by a
+relative family, and Section~\ref{sec:rec} the recursion and the proof
+of Theorem~\ref{thm:tower}. Sections~\ref{sec:sharp}
+and~\ref{sec:twin} establish sharpness, and Section~\ref{sec:levels}
+its uniform version. Section~\ref{sec:third} treats the third test.
+Section~\ref{sec:open} states open questions, and
+Section~\ref{sec:formal} describes the formalisation.
+
+\subsection{Conventions and main statements}
+
+Write \(\U\) for the small universe, with \(\U:\U_1\). We work
+with dependent products and sums, ordinary inductive types, and
+identity types with path induction. The Agda implementation uses
+judgmental \(\eta\) for functions and records, including pairs.
+Small univalence gives dependent function extensionality for small
+families~\cite[\S4.9]{hott}. We use no extensionality hypothesis for
+functions into a universe. Write \(p\cdot q\) for following \(p\) by
+\(q\), \(\ap_f(p)\) for congruence, and \(\tr^D_p\) for transport in
+\(D\). The notation \(A\iso B\) means maps in both directions with
+pointwise inverse laws. A \(0\)-type is a set, a \(1\)-type is a
+groupoid, and an \((r+1)\)-type has \(r\)-type identity types.
+Put \(\U_3^{\mathrm{tr}}=\sum_{A:\U}\lev{3}(A)\). We use closure
+of each truncation level under dependent products, dependent sums
+with base at the same level, and retracts~\cite[Ch.~7]{hott}.
+
+Let \(\faces jk\) be the type of strictly increasing maps between
+finite ordinals of cardinalities \(j\) and \(k\). For \(f:\faces jk\)
+and \(g:\faces ij\), write \(fg=f\circ g\). We store a function
+together with a proof of strict monotonicity and compose the proofs
+as functions as well. The unit and associativity laws then hold by
+computation. Arity counts vertices, so a simplex of arity \(d\geq 1\)
+has dimension \(d-1\). Only increasing injections occur.
+
+\begin{theorem}\label{thm:tower}
+There are types \(\SST_m:\U_1\) of prefixes with \(m\) layers and
+forgetful maps \(\pi_m:\SST_{m+1}\to\SST_m\). Each \(s:\SST_m\)
+has small matching objects \(M_k(s)\) and restrictions
+\(r_f:M_k(s)\to M_j(s)\) for \(f:\faces jk\), with the following
+properties.
+\begin{enumerate}
+\item The first three layers are arbitrary small vertex, edge and
+triangle data as in~\eqref{eq:skeleton}. For \(m\geq 3\), put
+\(d=m+1\). Extending \(s\) amounts to giving a family
+\(Y:M_d(s)\to\U_4^{\mathrm{tr}}\) of small \(4\)-types. We omit the projection to
+underlying types in the notation \(Y(x)\).
+\item For the resulting \(s'\), at every \(k\) there is a comparison
+\begin{equation}\label{eq:ordinary}
+ e_k:M_k(s')\iso
+ \sum_{x:M_k(s)}\prod_{g:\faces dk}Y(r_g x).
+\end{equation}
+For \(f:\faces jk\) the map on the right restricts \(x\) by \(f\),
+takes the label at \(fg\), and transports it along the specified
+comparison from \(r_{fg}x\) to \(r_g(r_f x)\). Calling this map
+\(L_f\), we have \(L_f(e_k z)=e_j(r'_f z)\) for every \(z:M_k(s')\).
+\item There are paths \(r_{\id}x=x\) and
+\(p_{f,g}(x):r_{fg}x=r_g(r_f x)\) with
+\begin{equation}\label{eq:square}
+ p_{fg,h}(x)\cdot\ap_{r_h}(p_{f,g}(x))
+ =
+ p_{f,gh}(x)\cdot p_{g,h}(r_f x)
+\end{equation}
+for every composable triple.
+\item Every \(s:\SST_m\) extends to a compatible sequence. More
+precisely, setting
+\[
+ \SST_\infty=\sum_{a:\prod_{m:\N}\SST_m}
+                 \prod_{m:\N}\bigl(\pi_m(a_{m+1})=a_m\bigr),
+\]
+we construct an element of
+\(\sum_{(a,q):\SST_\infty}(a_m=s)\).
+\end{enumerate}
+\end{theorem}
+
+The comparison in~\eqref{eq:ordinary} is local to each step of the
+recursion. In particular, the theorem specifies how the matching
+object at the \emph{actual next stage} represents ordinary labels.
+It does not assert higher naturality of all the comparisons \(e_k\).
+Sections~\ref{sec:tests}--\ref{sec:rec} prove the theorem for
+families of \(3\)-types, using two tests. Section~\ref{sec:third}
+adds a third test and obtains the statement for \(4\)-types
+(Theorem~\ref{thm:four}).
+
+\paragraph{Sharpness.}
+The second group of results concerns the one step of the recursion at
+which the bound is used. To add a family \(Y\) on a matching object,
+the successor copies part of the old boundary into a type \(U\) and
+records, by witnesses \(H\), that the copy is the given point; with
+\(t\) tests the witnesses are required to be \(t\)-types. We call such a
+presentation of \(Y\) an \emph{encoding}
+(Definition~\ref{def:enc}). The level may be taken to be a variable of
+type \(\N\), and the statements at level three are instances by
+computation.
+
+\begin{theorem}\label{thm:intro-levels}
+Let \(r\geq -1\) and let \(Z\) be a small type. Every small family
+on \(Z\) admits an encoding with \(r\)-type witnesses if and only if
+\(Z\) is an \((r+1)\)-type.
+\end{theorem}
+
+This is part (1) of Theorem~\ref{thm:levels}; the remaining parts give
+the diagonal test, the factorisation of fibre inclusions and the
+one-copy statement at every level. Since each test of the kind used in
+Section~\ref{sec:relative} lowers the level of the types of operations
+by exactly one, the two tests there account for the level three, and
+the three tests of Section~\ref{sec:third} for the level four in
+Theorem~\ref{thm:tower}. The encoding imposes no further restriction
+at higher levels. What a tower with fibres of higher level requires is
+a successor with more tests.
+
+\paragraph{Formal statements.}
+This paper is a literate Agda module. The blocks in the text are
+typechecked together. They use the supporting modules described in
+Section~\ref{sec:formal}. In the code, \src{Set} and \src{Set\textsubscript{1}}
+denote the two universes. The sole axiom parameter is \src{ua}.
+
+\begin{code}
+{-# OPTIONS --safe --without-K #-}
+open import UAFoundation
+module Towers (ua : Univalence) where
+
+open import BookSST ua using (_↪_; _∘_; one; Iso; module Points)
+open import BookThreeLevels ua using (isThree)
+open import BookThree ua using (SST; SST∞; truncate; module Over)
+open import BookThreeCoherence ua using (Match; face; face-comp)
+open import BookSharp ua using (Enc; All; path-test; sufficient)
+import BookThree as Global
+import BookThreeCoherence as Laws
+import BookNext
+import BookTwinNext
+import BookReady
+\end{code}
+
+\section{Contractible types of actions}\label{sec:tests}
+
+Fix a family \(B_k:\U\) with restrictions \(b\mapsto b|_f\)
+whose unit and composition compute. Suppose
+\[
+ M_k=\sum_{b:B_k}F_k(b),\qquad \lev 2(F_k(b)).
+\]
+The \(B_k\) may have arbitrary homotopy level. Candidate actions over
+\(f:\faces jk\) form the small type
+\[
+ R_0(f)=\prod_{b:B_k}\bigl(F_k(b)\to F_j(b|_f)\bigr).
+\]
+Write \(u\diamond v\) for applying \(u\) first and \(v\) second,
+so that \((u\diamond v)(b,w)=v(b|_f,u(b,w))\).
+
+\subsection{Tests and their effect on truncation}
+
+\begin{definition}\label{def:test}
+Let \(R(f)\) be types of operations with strictly unital and
+associative composition. A \emph{test} on \(R\) consists of small
+families \(P_f:R(f)\to\U\), a contraction of
+\(\sum_{u:R(f)}P_f(u)\) for each \(f\), and a witness
+\(P_{\id}(1)\) at each identity operation. The elements of
+\(P_f(u)\) are called \emph{witnesses}.
+\end{definition}
+
+Given a test, define
+\begin{align*}
+ \St_P(f,u)&=\prod_{i:\N}\prod_{g:\faces ij}\prod_{v:R(g)}
+       \bigl(P_g(v)\to P_{fg}(u\diamond v)\bigr),\\
+ R^P(f)&=\sum_{u:R(f)}\St_P(f,u).
+\end{align*}
+Thus an element of \(R^P(f)\) is an operation together with a
+\emph{certificate} that it preserves the test on every continuation.
+The identity acts by returning
+its input witness. For \((u,\sigma)\) over \(f\) and \((v,\tau)\)
+over \(g\), their composite acts at \(h,w,a\) by
+\[
+       \sigma(gh,v\diamond w,\tau(h,w,a)),
+\]
+suppressing the intermediate arities. Substituting this formula twice
+gives the same term for both bracketings. The identity laws also
+compute. We use this construction for concrete action types whose
+underlying laws are judgmental.
+
+\begin{lemma}\label{lem:retract}
+If each \(P_f(u)\) is an \(r\)-type, so is \(R^P(f)\).
+\end{lemma}
+\begin{proof}
+Evaluating \(\sigma\) at the identity continuation and its witness
+gives \(a:P_f(u)\). Inserting \(a\) and then forgetting it exhibits
+\(R^P(f)\) as a retract of
+\[
+  \sum_{(u,a):\sum_{v:R(f)}P_f(v)}\St_P(f,u).
+\]
+The base is contractible. The fibre is a product of \(r\)-types.
+\end{proof}
+
+\subsection{The data maintained by the induction}
+
+A stage over \(B\) consists of the family \(F\) with its bound, a
+test \(P_1\) on \(R_0\) with groupoid witnesses, and a test \(P_2\)
+on \(R_1=R_0^{P_1}\) with set witnesses. Put \(R_2=R_1^{P_2}\).
+Lemma~\ref{lem:retract} gives a groupoid \(R_1(f)\) and a set
+\(R_2(f)\). Finally the stage supplies \(a_f:R_2(f)\) and paths
+\[
+       1=a_{\id},\qquad a_f\diamond a_g=a_{fg}.
+\]
+These last paths may be propositional. For the initial stage with
+\(F_k(b)=\one\), take both tests constantly \(\one\).
+The maps, their witness functions and the tested actions are then
+contractible by successive products and sums. The identity maps
+with identity witness functions furnish the \(a_f\) and their laws.
+
+Apply one last test \(P_f(v)=(v=a_f)\) on \(R_2\), whose total
+space is a singleton. Explicitly, put
+\[
+ C_f=\sum_{u:R_2(f)}
+   \prod_{i:\N}\prod_{g:\faces ij}\prod_{v:R_2(g)}
+             \bigl((v=a_g)\to(u\diamond v=a_{fg})\bigr).
+\]
+Denote its composition by \(\star\), its identity by \(1_C\),
+and its action on \(M\) by \(u^*\), obtained by projecting to
+\(R_0\) and acting on both coordinates. In particular,
+\((u\star v)^*x=v^*(u^*x)\) by computation.
+
+\begin{lemma}\label{lem:cert}
+Each \(C_f\) is contractible. The restrictions \(r_f x=c_f^*x\)
+at its centres satisfy the laws of Theorem~\ref{thm:tower}(3).
+\end{lemma}
+\begin{proof}
+The centre \(c_f\) lies over \(a_f\). Its witness applies
+\(a_f\diamond(-)\) to \(v=a_g\) and then uses the supplied
+multiplication path. For any \((u,\sigma):C_f\), evaluation at
+the identity action using \(1=a_{\id}\) gives \(u=a_f\).
+The witness over \(u\) is a proposition because \(R_2(fg)\) is a
+set for every \(g\). This gives a path from the centre to the pair.
+
+Let \(\alpha_{f,g}:c_{fg}=c_f\star c_g\) be the contraction path.
+Acting on \(x\) gives \(p_{f,g}(x)\). Similarly \(c_{\id}=1_C\)
+gives the unit law. In \(C_{fgh}\) the paths
+\[
+ \alpha_{fg,h}\cdot\ap_{(-)\star c_h}(\alpha_{f,g})
+ \quad\text{and}\quad
+ \alpha_{f,gh}\cdot\ap_{c_f\star(-)}(\alpha_{g,h})
+\]
+are parallel by strict associativity and equal by contractibility.
+Applying \(\ap_{u\mapsto u^*x}\) and using its compatibility with
+composition of functions and concatenation of paths gives
+\eqref{eq:square}. Both compatibilities follow by path induction.
+\end{proof}
+
+This argument also fills any globular boundary \emph{given in}
+\(C_f\) before projecting it to maps \(M_k\to M_j\). Inductively,
+each pair of parallel cells in a contractible type has a contractible
+identity type. The same argument works in
+\(\sum_{g:\faces jk}\sum_{p:f=g}C_g\), by contractibility of the
+singleton \(\sum_g(f=g)\). This accommodates routes with
+propositionally equal composites. It supplies no lift for an
+arbitrary boundary of maps.
+
+Here is the resulting square, with all three face inclusions explicit.
+The number of layers \(n\) and the four arities vary independently.
+
+\begin{code}
+square : (n : ℕ) (X : SST n) {i j k l : ℕ}
+         (f : j ↪ k) (g : i ↪ j) (h : l ↪ i) (x : Match n X k) →
+  face-comp n X (f ∘ g) h x ∙ cong (face n X h) (face-comp n X f g x)
+  ≡ face-comp n X f (g ∘ h) x ∙ face-comp n X g h (face n X f x)
+square n X f g h x = Laws.face-comp² ua n X f g h x
+\end{code}
+
+\section{Extension by a relative family}\label{sec:relative}
+
+\subsection{Separating the first three layers}
+
+Fix \(V:\U\). In the definitions below, choose \(E:P_2\to\U\)
+after defining \(P\), and \(T:Q_3\to\U\) after defining \(Q\).
+\begin{equation}\label{eq:skeleton}
+\begin{aligned}
+ P_k &= \faces 1k\to V,\\
+ Q_k &= \sum_{x:P_k}\prod_{g:\faces 2k} E(x|_g),\\
+ B^0_k &= \sum_{y:Q_k}\prod_{g:\faces 3k} T(y|_g).
+\end{aligned}
+\end{equation}
+In each line, restriction by \(f\) reads the coordinate at \(g\)
+from \(fg\). Because composition of the indices computes, so do
+the restriction laws. No truncation condition occurs here.
+
+At later stages keep a small type \(I\) of extra indices, with
+\(d_i:\N\) and \(D_i:B^0_{d_i}\to\U\) for \(i:I\). Set
+\[
+ \Ext_k(b)=\prod_{i:I}\prod_{g:\faces{d_i}k}D_i(b|_g),
+ \qquad B_k=\sum_{b:B^0_k}\Ext_k(b).
+\]
+Restriction still acts by precomposition. A state consists of
+this choice of \(I,d_i,D_i\) together with a stage over \(B\) as
+in Section~\ref{sec:tests}. Let \(\rho:M_k\to B^0_k\) forget the
+extra data and the \(F\)-coordinate. Initially \(I\) is empty,
+and \(F\) is the unit family. Thus initially \(M_k\iso B^0_k\)
+by contractibility of the empty product and the unit type. The
+projection to \(B^0_k\) commutes with restriction by computation.
+
+\begin{proposition}\label{prop:relative}
+Let \(d:\N\). Given \(U:B^0_d\to\U\) and \(2\)-type witnesses
+\(H(x,a)\) for \(x:M_d\) and \(a:U(\rho x)\), one can construct a
+new state satisfying the matching comparison and restriction law
+of Theorem~\ref{thm:tower}(2) for
+\[
+             Y_H(x)=\sum_{a:U(\rho x)}H(x,a).
+\]
+No truncation bound on \(U\) is needed.
+\end{proposition}
+
+\begin{proof}
+We describe the new data, the action tests, and the two inverse
+laws separately.
+
+\paragraph{The new fibre.}
+Adjoin a fresh index to \(I\) of arity \(d\) with family \(U\).
+Write \(B'_k\) for the resulting base, \(\delta:B'_k\to B_k\) for
+deletion of the fresh index, and \(a_g(b')\) for its coordinate
+at \(g:\faces dk\). Thus
+\[
+ \delta(b'|_f)=(\delta b')|_f,\qquad
+ a_g(b'|_f)=a_{fg}(b')
+\]
+by computation. Over \(b':B'_k\) take the fibre
+\begin{equation}\label{eq:G}
+ G_k(b')=\sum_{w:F_k(\delta b')}\prod_{g:\faces dk}
+            \prod_{v:C_g} H\bigl(v^*(\delta b',w),a_g(b')\bigr).
+\end{equation}
+This is a \(2\)-type by the hypotheses on \(F\) and \(H\).
+For \(u:C_f\), let \(\bar u\) denote its underlying fibre map.
+Define \(m_u:R'_0(f)\), a candidate on \(G\), by
+\[
+ m_u(b',w,t)=
+ \bigl(\bar u(\delta b',w),\ 
+       \lambda g\,v.\,t(fg)(u\star v)\bigr).
+\]
+The type of the second coordinate follows from strict composition
+on \(M\). The unit acts as the identity and
+\(m_u\diamond m_v=m_{u\star v}\) by computation.
+
+\paragraph{The first test.}
+For \(z:R'_0(f)\) use the family
+\[
+ P'_{1,f}(z)=
+ \sum_{u:C_f}\prod_{b':B'_k}\prod_{w:G_k(b')}
+                 \bigl(m_u(b',w)=z(b',w)\bigr).
+\]
+These witnesses are groupoids because \(G\) has \(2\)-type fibres
+and \(C_f\) contracts. The total space contracts as well. Reorder
+its variables to choose \(u\) first. For fixed \(u\) a map \(z\)
+with pointwise comparison to \(m_u\) is equivalent to a product
+of singletons, by pairing and unpairing pointwise. The identity
+witness is \((1_C,\lambda b'\,w.\,\refl)\).
+
+Define \(p_1(u):R'_1(f)\) over \(m_u\). On a continuation
+\(z:R'_0(g)\) with witness \((v,q)\), its certificate returns
+\[
+ \bigl(u\star v,\ 
+    \lambda b'\,w.\,q(b'|_f,m_u(b',w))\bigr).
+\]
+Both the unit and multiplication laws for \(p_1\) now compute.
+In particular, the pointwise form of \(q\) ensures that composition
+on this witness merely substitutes arguments. By
+Lemma~\ref{lem:retract}, each \(R'_1(f)\) is a groupoid.
+
+\paragraph{The second test.}
+For \(z:R'_1(f)\) set
+\[
+             P'_{2,f}(z)=\sum_{u:C_f}(p_1(u)=z).
+\]
+Its witnesses are sets, its total space contracts by the singleton
+argument, and the identity witness is \((1_C,\refl)\).
+An element \(p_2(u):R'_2(f)\) over \(p_1(u)\) acts on a witness
+\((v,q)\) at \(z:R'_1(g)\) by
+\[
+            (u\star v,\ \ap_{p_1(u)\diamond(-)}(q)).
+\]
+For \(u:C_f\) and \(v:C_g\), compare the certificates of
+\(p_2(u)\diamond p_2(v)\) and \(p_2(u\star v)\). Their underlying
+actions in \(R'_1\) agree by computation. At a further continuation
+\(z\) with witness \((w,q)\) the first coordinates agree strictly.
+For the second coordinates we compare
+\[
+ \ap_{p_1(u)\diamond(-)}
+        \bigl(\ap_{p_1(v)\diamond(-)}(q)\bigr)
+ \quad\text{and}\quad
+ \ap_{p_1(u\star v)\diamond(-)}(q).
+\]
+Allowing \(z\) to vary with \(q:p_1(w)=z\), path induction
+reduces both terms to reflexivity. Function extensionality gives
+the certificate path. The same induction compares the identity
+certificate with that of \(p_2(1_C)\).
+
+We may therefore take \(a'_f=p_2(c_f)\). The required product path
+is the composite
+\[
+ p_2(c_f)\diamond p_2(c_g)=p_2(c_f\star c_g)=p_2(c_{fg}),
+\]
+where the last equality uses \(\alpha_{f,g}^{-1}\). The unit path
+uses \(1_C=c_{\id}\). These data define a stage over \(B'\), since
+Lemma~\ref{lem:retract} makes \(R'_2(f)\) a set. The new centre
+\(c'_f\) has underlying map \(m_{c_f}\) by construction.
+
+\paragraph{Splitting the index in a dependent sum.}
+To compare the new objects with ordinary labels, put
+\[
+ D_k=\sum_{b:B_k}\prod_{g:\faces dk}U((\pr_1 b)|_g).
+\]
+Write \(s:B'_k\to D_k\) for splitting off the fresh index and
+\(t:D_k\to B'_k\) for reassembling by cases on the index.
+Then \(st\) is the identity by computation. Function extensionality
+and case analysis on the index give
+\(p: t(s b')=b'\). Its projection under \(s\) is a loop that
+need not reduce to reflexivity. Replace \(p\) by
+\[
+                 p^\circ=\ap_t(\ap_s(p))^{-1}\cdot p.
+\]
+Since \(st\) computes to the identity, we have
+\(\ap_s(p^\circ)=\ap_s(p)^{-1}\cdot\ap_s(p)=\refl\)
+by the path laws. The family \(G_k\) factors by computation through
+\(s\), as \(G_k(b')=D(s b')\) for \(D(z)=G_k(tz)\).
+Thus transport of \(w:G_k(b')\) along \(p^\circ\) returns \(w\)
+up to a path. Indeed, path induction identifies that transport
+with transport in \(D\) along \(\ap_s(p^\circ)\).
+It follows that
+\[
+  \sum_{b':B'_k}G_k(b')\ \iso\ \sum_{z:D_k}D(z)
+\]
+by splitting and reassembling with the fibre unchanged. The
+inverse law over \(D_k\) computes, and the other uses \(p^\circ\)
+and the transport calculation.
+
+\paragraph{Reading and restricting the labels.}
+After splitting, the data are \(x:M_k\), a collection \(a_g\),
+and witnesses \(t(g,v):H(v^*x,a_g)\) for all \(v:C_g\).
+Evaluation at \(c_g\) gives an equivalence from these witness
+sections to \(H(c_g^*x,a_g)\). To invert evaluation, transport
+the given value along the contraction path \(c_g=v\).
+The contraction loop at \(c_g\) is equal to reflexivity because
+\(C_g\) is contractible. The other inverse law follows by dependent
+congruence of the section along \(c_g=v\) and function
+extensionality. Pairing \(a_g\) and \(t(g,c_g)\) at each \(g\)
+now gives~\eqref{eq:ordinary} for \(Y_H\).
+
+There are two orders of evaluation. Restricting by \(c'_f\)
+and then reading at \(g\) gives \((a_{fg},t(fg,c_f\star c_g))\).
+Reading first gives \((a_{fg},t(fg,c_{fg}))\). In the family
+\(v\mapsto Y_H(v^*x)\) over \(C_{fg}\), the first coordinate
+has constant type since \(\rho(v^*x)=(\rho x)|_{fg}\) by
+computation. Dependent congruence of the section
+\(v\mapsto(a_{fg},t(fg,v))\) along \(\alpha_{f,g}\) compares
+the two labels after transport. By path induction this transport
+is the one in \(Y_H\) along \(p_{f,g}(x)\). Function
+extensionality gives the required path of labelled objects.
+\end{proof}
+
+\section{Recursion on the number of layers}\label{sec:rec}
+
+\begin{proof}[Proof of Theorem~\ref{thm:tower}]
+Keep the data \(V,E,T\) fixed. Call a state \emph{ready} when
+each \(D_i(b)\) is a \(3\)-type. In such a state, for \(b:B^0_k\),
+write
+\[
+ Z_k(b)=\sum_{v:\Ext_k(b)}F_k(b,v).
+\]
+This is a \(3\)-type. The base is a product of \(3\)-types and
+the fibre is a \(2\)-type. We have maps
+\(x\mapsto z(x):Z_k(\rho x)\) and
+\((b,z)\mapsto [b,z]:M_k\) obtained by reassociating pairs.
+
+\paragraph{Copying the relative boundary.}
+At arity \(d\), let \(Y:M_d\to\U\) be any small family. Define
+\begin{equation}\label{eq:copy}
+ U(b)=\sum_{z':Z_d(b)}Y([b,z']),\qquad
+ H(x,(z',y))=\bigl(z(x)=z'\bigr).
+\end{equation}
+The displayed equality is in \(Z_d(\rho x)\). It is a \(2\)-type
+regardless of \(Y\). Proposition~\ref{prop:relative} applies.
+At \(x\) the encoding of \(y:Y(x)\) is
+\(((z(x),y),\refl)\). To decode \(((z',y),p)\), transport \(y\)
+backwards along \(p:z(x)=z'\) in the family
+\(z\mapsto Y([\rho x,z])\). The two inverse laws follow by
+path induction.
+
+Decoding the labels of Proposition~\ref{prop:relative} pointwise
+therefore gives~\eqref{eq:ordinary}, with inverse obtained by
+pointwise encoding followed by the inverse comparison. The inverse
+laws on products use small function extensionality. To see the
+restriction path explicitly, let \(f:\faces jk\), \(g:\faces dj\)
+and \((x,a)\) be on the right of~\eqref{eq:ordinary}. Put
+\begin{equation}\label{eq:pull}
+ L_f(x,a)=
+ \left(c_f^*x,\ \lambda g.\,
+      \tr^{\,v\mapsto Y(v^*x)}_{\alpha_{f,g}}\bigl(a(fg)\bigr)\right).
+\end{equation}
+For \(v,w:C_{fg}\), \(q:v=w\), decoding at \(w\) after transport
+along \(q\) agrees with transport along \(q\) after decoding at
+\(v\). Path induction reduces this assertion to reflexivity.
+Taking \(q=\alpha_{f,g}\) gives the restriction comparison for
+\eqref{eq:pull} by the proposition. Its transport agrees with
+transport along \(p_{f,g}(x)\) by path induction.
+
+If the values of \(Y\) are \(3\)-types, then \(U(b)\) in
+\eqref{eq:copy} is a \(3\)-type as well. The old families \(D_i\)
+are unchanged. Thus the constructed state is ready again.
+This is the only place where the bound on \(Y\) enters the step.
+
+\paragraph{The internal index.}
+Define \(A_n\) and a map \(s_n\) from \(A_n\) to ready states
+together, by recursion on \(n:\N\). Set \(A_0=\one\) and take
+\(s_0\) to be the initial state. Write \(M_k(s_n(t))\) for
+the stage-dependent matching objects. For \(d=4+n\), set
+\[
+ A_{n+1}=\sum_{t:A_n}
+       \bigl(M_d(s_n(t))\to\U_3^{\mathrm{tr}}\bigr),
+\]
+and let \(s_{n+1}(t,Y)\) be the ready state constructed above.
+Equivalently, the recursion iterates an operation on a pair of a
+type and its interpretation in ready states. The resulting
+comparison applies directly to \(M_k(s_{n+1}(t,Y))\).
+
+Restoring the three parameters, the prefix types are
+\[
+ \SST_0=\one,\qquad \SST_1=\U,\qquad
+ \SST_2=\sum_{V:\U}(P_2\to\U),
+\]
+\[
+ \SST_{3+n}=\sum_{V:\U}\sum_{E:P_2\to\U}
+          \sum_{T:Q_3\to\U} A_n(V,E,T).
+\]
+Here \(P\) depends on \(V\) and \(Q\) on \(V,E\). At lengths
+\(0,1,2\) use respectively the unit type, \(P_k\), and \(Q_k\)
+as matching objects. Their restriction laws hold by computation.
+At lengths \(3+n\) use the matching objects of \(s_n\) and
+Lemma~\ref{lem:cert}. This proves parts (1)--(3).
+
+\paragraph{Compatible sequences.}
+The projections \(\pi_m\) forget the last layer. Each admits a
+section by choosing the unit type as the new family, with its
+\(3\)-type proof when needed. In general, suppose
+\(A_m\) has projections \(d_m:A_{m+1}\to A_m\), maps
+\(u_m:A_m\to A_{m+1}\) and paths \(d_m(u_m x)=x\).
+We construct a sequence through any specified \(x:A_m\) by
+induction on \(m\), generalising over the whole system.
+At \(m=0\) iterate the \(u_i\) starting at \(x\), with the supplied
+paths as compatibility data. At \(m+1\), apply the induction
+hypothesis to the shifted system \(i\mapsto A_{i+1}\) and \(x\).
+Prepend \(d_0\) of the first term of this sequence. The new
+compatibility at zero is reflexivity, and the path at \(m+1\)
+is the path returned by induction at \(m\). Apply this to
+\(\SST_m\) to prove (4).
+\end{proof}
+
+The prefix assertion has no parameter for a strategy or a choice
+of future fillers. The second component of a compatible sequence
+already contains its compatibility paths.
+
+\begin{code}
+extend-prefix : (n : ℕ) (s : SST n) →
+  Σ SST∞ (λ t → fst t n ≡ s)
+extend-prefix = Global.cover ua
+
+forget-next : (n : ℕ) (s : SST n) →
+  truncate n (Global.up ua n s) ≡ s
+forget-next = Global.back ua
+\end{code}
+
+\section{The exact bound for the encoding}\label{sec:sharp}
+
+The preceding step distinguishes the data \(U\) that depend on
+the first three layers from the witnesses \(H\) that see the entire
+boundary. Could one avoid the bound on \(Z\) by choosing a different
+encoding for each family?
+
+\begin{definition}\label{def:enc}
+Let \(Z\) be a small type and \(Y:Z\to\U\). An \emph{encoding} of
+\(Y\) consists of a small type \(U\), a family
+\(H:Z\to U\to\U\) with \(2\)-type values, and comparisons
+\[
+            e_z:Y(z)\iso\sum_{u:U}H(z,u).
+\]
+We write \(\Enc_Z(Y)\) for the type of encodings. The type \(U\)
+may depend on \(Y\) but is independent of \(z\), and no truncation
+bound is imposed on it. The elements of \(H(z,u)\) are the
+\emph{witnesses} of the encoding.
+\end{definition}
+
+\begin{theorem}\label{thm:sharp}
+There are maps in both directions between
+\(\lev{3}(Z)\) and \(\prod_{Y:Z\to\U}\Enc_Z(Y)\).
+\end{theorem}
+\begin{proof}
+For the forward map take \(U=\sum_{z:Z}Y(z)\) and
+\(H(z,(z',y))=(z=z')\) as in~\eqref{eq:copy}.
+
+Conversely, fix \(x:Z\) and use the encoding only for the family
+\(Y(z)=(x=z)\). Write \(e_x(\refl)=(u_0,h_0)\). For each \(z:Z\)
+define
+\[
+ i_z:(x=z)\to H(z,u_0),\qquad
+ r_z:H(z,u_0)\to(x=z).
+\]
+Use path induction with \(i_x(\refl)=h_0\), and put
+\(r_z(h)=e_z^{-1}(u_0,h)\). The law \(r_z(i_z(p))=p\) follows
+by path induction from the inverse law for \(e_x\) at \(\refl\).
+Thus \(x=z\) is a retract of the \(2\)-type \(H(z,u_0)\).
+Since \(x,z\) were arbitrary, \(Z\) is a \(3\)-type.
+\end{proof}
+
+In the reverse direction the only families used by the proof are
+the path families based at points of \(Z\).
+
+\begin{code}
+encode-all : {Z : Set} → isThree Z → All Z
+encode-all = sufficient
+
+detect : {Z : Set} → All Z → isThree Z
+detect h x = path-test x (h (λ z → x ≡ z))
+\end{code}
+
+This theorem gives implications between the conditions. It makes
+no assertion about uniqueness of encodings. The following
+application concerns the matching object immediately after a
+single unrestricted extension.
+
+\begin{corollary}\label{cor:next}
+At a ready state, extend by the constant family with value
+\(X:\U\) at arity \(d\). Let \(B=M_{d+1}\) be the old matching
+object and suppose given \(b_0:B\). With
+\(L=(\faces d{d+1}\to X)\) write
+\[
+               e:N\iso \sum_{b:B}L
+\]
+for the comparison at arity \(d+1\) from the new matching object
+\(N\). The following conditions imply one another.
+\begin{enumerate}
+\item \(X\) is a \(3\)-type.
+\item For every \(W:N\to\U\) and every \(b:B\) one can give
+\(\Enc_L(\lambda a.\,W(e^{-1}(b,a)))\).
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+The comparison \(e\) exists by the unrestricted part of the
+construction in Section~\ref{sec:rec}. If \(X\) is a \(3\)-type,
+so is \(L\), and Theorem~\ref{thm:sharp} applies.
+For the converse choose the inclusion \(g:\faces d{d+1}\)
+skipping the first vertex. For each \(x:X\) let
+\(A_x(b,a)=(x=a(g))\). Apply (2) to \(W=A_x\circ e\).
+The inverse law for \(e\) gives the same encoding for
+\(a\mapsto A_x(b_0,a)\), by reindexing along the resulting paths
+of small types. Restricting \(a\) to constant functions with value
+\(z:X\) gives an encoding of \(z\mapsto(x=z)\). The retract
+argument in Theorem~\ref{thm:sharp} proves the claim.
+\end{proof}
+
+The datum \(U\) in the corollary can depend on all of \(b\).
+The point \(b_0\) matters, since condition (2) is vacuous for empty
+\(B\). The obstruction concerns exactly this separation of data
+and \(2\)-type witnesses. It leaves open a different representation
+of unrestricted semisimplicial types.
+
+\section{A single test for two copies of a family}\label{sec:twin}
+
+There is a difference between choosing a family after fixing an old
+boundary \(b\) and restricting a family defined over the total space.
+For example, take a pointed type \((B,b_*)\) and \(L(b)=(b_*=b)\).
+The total space \(\sum_b L(b)\) contracts. Every family on it is
+therefore equivalent, fibre by fibre, to a constant family. This
+observation supplies no contraction of the individual \(L(b)\).
+To obtain a global test that still sees equality in a given fibre,
+let the first extension store \emph{two} labellings.
+
+Fix a ready state, an arity \(d\) and any small family
+\(Y:M_d\to\U\). At arity \(k\) write
+\[
+ B=M_k,\qquad I=\faces dk,\qquad
+ F_b(i)=Y(r_i b),\qquad L_b=\prod_{i:I}F_b(i).
+\]
+Extend at arity \(d\) by \(x\mapsto Y(x)\times Y(x)\). Its new
+matching object \(N\) has a comparison
+\[
+  e:N\iso\sum_{b:B} L_b\times L_b.
+\]
+Indeed, apply the one-step construction and separate the pairs
+pointwise. Write \(\Delta(b,x,y)=(x=y)\) in \(L_b\) and define
+\(D(t)=\Delta(e(t))\). A family \(W:N\to\U\) \emph{admits an
+encoding} here if we can give
+\[
+ \prod_{b:B}\Enc_{L_b\times L_b}
+       \bigl(\lambda p.\,W(e^{-1}(b,p))\bigr).
+\]
+The datum of such an encoding may depend on \(b\) and on \(W\).
+It must be independent of the pair \(p\).
+
+\begin{theorem}[Diagonal test]\label{thm:twin}
+For every \(k\) the following conditions imply one another.
+\begin{enumerate}
+\item Every small family on \(N\) admits an encoding.
+\item The single family \(D\) admits an encoding.
+\item For every \(b:B\), \(L_b\) is a \(3\)-type.
+\item Given \(b:B\) and a complete labelling \(a:L_b\), every
+      \(F_b(i)\) is a \(3\)-type.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Specialisation gives (2) from (1). Suppose (2) and fix \(b:B\).
+The right inverse law identifies \(e(e^{-1}(b,p))\) with \((b,p)\).
+Function extensionality gives equality of these two maps of \(p\)
+into the small total space. Transport the encoding along this
+equality. This gives an encoding of \((x,y)\mapsto(x=y)\) on
+\(L_b\times L_b\).
+
+Here is the restriction step in Agda. In \src{slice}, \(H\) is the
+witness family, \(h\) its truncation proof and \(c\) the comparison
+with the encoded type.
+
+\begin{code}
+open import BookTwin ua using (Double)
+
+module Diagonal (L : Set) where
+  D : Double L → Set
+  D (x , y) = x ≡ y
+
+  slice : Enc D → (x : L) → Enc (λ y → x ≡ y)
+  slice (U , H , h , c) x =
+    U , (λ y → H (x , y)) , (λ y → h (x , y)) ,
+        (λ y → c (x , y))
+
+  force : Enc D → isThree L
+  force e x = path-test x (slice e x)
+\end{code}
+
+Thus (2) implies (3). Conversely, if \(L_b\) is a \(3\)-type,
+so is \(L_b\times L_b\), and Theorem~\ref{thm:sharp} gives (1).
+
+To pass from (3) to (4), the face index \(I\) has decidable
+equality. Compare the two underlying functions on each element of
+the finite ordinal. Their strict monotonicity proofs form a
+proposition. For \(a:L_b\) and \(i:I\), a value \(u:F_b(i)\) gives
+a labelling obtained from \(a\) by replacing its entry at \(i\)
+with \(u\). In the equal case use transport along the equality of
+indices. Evaluation at \(i\) recovers \(u\), since decidable
+equality makes the type of indices a set by
+Hedberg's theorem~\cite[\S7.2]{hott}. Thus \(F_b(i)\) is a
+retract of \(L_b\). Conversely, to prove (3) we must show that the
+path type between any two labellings is a \(2\)-type. The first
+labelling supplies the premise of (4), so closure of \(3\)-types
+under products gives the result.
+\end{proof}
+
+When \(k=d+1\), \(N\) is the boundary for the next family. No
+inhabitant of \(B\) is assumed. Condition (4) imposes no bound at a
+boundary with no complete labelling. The theorem tests this
+particular representation after doubling \(Y\). It does not say
+that the same criterion is necessary for a single copy of \(Y\),
+or that a different approach to semisimplicial types must have a
+truncation bound.
+
+\subsection{One copy and the role of the old boundary}
+
+For a small family \(L:B\to\U\) write \(M=\sum_{b:B}L(b)\) and set
+\[
+ G(B,L)=\prod_{W:M\to\U}\prod_{b:B}
+             \Enc_{L(b)}\bigl(\lambda y.\,W(b,y)\bigr).
+\]
+Reindexing by a comparison \(N\iso M\) preserves this condition in
+both directions. As in the proof of Theorem~\ref{thm:twin}, one
+uses the inverse law on the small total space before applying \(W\).
+Taking \(L(b)=L_b\) therefore covers the original one-copy extension.
+
+\begin{theorem}\label{thm:through}
+For any small types \(X,A\) and map \(i:X\to A\), each of the
+following data determines the other two.
+\begin{enumerate}
+\item An encoding \(\Enc_X(Y\circ i)\) for every \(Y:A\to\U\).
+\item An encoding \(\Enc_X(\lambda x.\,z=i(x))\) for every \(z:A\).
+\item A small \(3\)-type \(K\), maps \(j:X\to K\) and \(r:K\to A\),
+      and a path \(r(j(x))=i(x)\) for every \(x:X\).
+\end{enumerate}
+In particular, \(G(B,L)\) holds precisely when we can give such
+a factorisation for each \(i_b:L(b)\to M\), \(x\mapsto(b,x)\).
+The intermediate type may depend on \(b\).
+\end{theorem}
+
+\begin{proof}
+Specialising to based path families gives (2) from (1). For (2)
+to (3), write the encodings as
+\[
+ e_{z,x}:(z=i(x))\iso\sum_{u:U_z} H_z(x,u).
+\]
+Put \(T=\sum_{z:A} U_z\) and \(D_x(z,u)=H_z(x,u)\).
+For each \(x\) the total space \(\sum_{t:T} D_x(t)\) contracts.
+Indeed, regroup the sum and use the comparisons \(e_{z,x}\)
+to identify it with the singleton \(\sum_{z:A}(z=i(x))\).
+Choose its centre \((t_x,h_x)\) by encoding \((i(x),\refl)\).
+Then \(\pr_1(t_x)=i(x)\) by construction.
+
+By the based identity system argument~\cite{hott}, for every \(w:T\)
+the type \(t_x=w\) is a retract of \(D_x(w)\). Send a path to
+the transport of \(h_x\) along it. To return, project the
+contraction path from the centre to \((w,v)\) for \(v:D_x(w)\).
+The retraction law follows by path induction, since the contraction
+path at the centre equals reflexivity. Thus \(t_x=w\) is a
+\(2\)-type. We need this conclusion only at the chosen points
+of \(T\). Define
+\[
+ K=\sum_{t:T}\prod_{w:T}\lev{2}(t=w).
+\]
+The second component is a proposition. Hence paths in \(K\)
+are retracts of paths between the underlying points of \(T\),
+and those are \(2\)-types by the second component of the first
+point. Take \(j(x)\) to be \(t_x\) with its proof and let \(r\)
+project to \(A\).
+
+For (3) to (1), encode \(Y\circ r\) on \(K\) by
+Theorem~\ref{thm:sharp}. Precompose the witness family and
+comparisons with \(j\), leaving the constant datum unchanged.
+Function extensionality gives \(r\circ j=i\), along which we
+transport the encoding. Finally, apply the construction separately
+at each \(b\), interchanging the two dependent products in \(G\).
+\end{proof}
+
+\begin{code}
+open import BookThrough ua using (module Along)
+open import BookSingle ua using (isFour; module At)
+import BookSingle as Single
+
+module Total (B : Set) (L : B → Set) where
+  module Fibre (b : B) where
+    open Along {X = L b} {A = Σ B L} (λ x → b , x) public
+
+  classify : At.Global B L → (b : B) → Fibre.Factor b
+  classify h b = Fibre.factor b (Fibre.paths b (λ W → h W b))
+
+  rebuild : ((b : B) → Fibre.Factor b) → At.Global B L
+  rebuild h W b = Fibre.build b (h b) W
+\end{code}
+
+
+\begin{proposition}\label{prop:onecopy}
+If \(B\) is a \(4\)-type, then \(G(B,L)\) and
+\(\prod_{b:B}\lev{3}(L(b))\) imply one another. Conversely, fix \(B\). If the
+forward implication holds for every \(L:B\to\U\), then \(B\)
+is a \(4\)-type.
+\end{proposition}
+
+\begin{proof}
+Theorem~\ref{thm:sharp} gives the reverse implication for any \(B\).
+For the forward implication, fix \(b:B\), \(x:L(b)\), and apply
+\(G(B,L)\) to \(W(t)=((b,x)=t)\). At \(b\) this gives comparisons
+\[
+ e_y:\bigl((b,x)=(b,y)\bigr)\iso\sum_{u:U} H(y,u).
+\]
+Write \(e_x(\refl)=(u_0,v_0)\), put
+\(d_y(v)=e_y^{-1}(u_0,v)\), and let \(q:d_x(v_0)=\refl\)
+be the inverse law. Consider
+\[
+ K_y=\sum_{v:H(y,u_0)}\bigl(\ap_{\pr_1}(d_y(v))=\refl_b\bigr).
+\]
+This records that a decoded path projects to the identity. The
+second factor is a \(2\)-type since \(b=b\) is a \(3\)-type,
+so \(K_y\) is a \(2\)-type.
+
+There is a map \((x=y)\to K_y\) by path induction, starting at
+\((v_0,\ap_{\ap_{\pr_1}}(q))\). To return, a path \(p=d_y(v)\)
+gives \(\tr^L_{\ap_{\pr_1}(p)}(x)=y\). Use the second component
+of \(K_y\) to replace its index by reflexivity. The composite on
+\((x=y)\) is the identity by path induction. At reflexivity,
+generalise \(d_x(v_0)\) to a variable path \(p\) together with
+\(q:p=\refl\), and eliminate \(q\). All terms now compute.
+This exhibits \(x=y\) as a retract of \(K_y\).
+
+Finally, for a small \(B\) and \(x:B\), set \(L(b)=(x=b)\).
+For each \(W\) take the constant datum \(W(x,\refl)\) with unit
+witnesses. Path induction on \(a:x=b\) supplies the comparison
+with \(W(b,a)\), hence \(G(B,L)\). Applying the forward map
+over this \(B\) gives \(\lev{3}(x=b)\) for every \(x,b:B\).
+\end{proof}
+
+\begin{code}
+one-copy : (B : Set) (L : B → Set) → isFour B →
+           At.Global B L → (b : B) → isThree (L b)
+one-copy = At.necessary
+
+module Base (B : Set) where
+  Detect = (L : B → Set) → At.Global B L → (b : B) → isThree (L b)
+  from-four : isFour B → Detect
+  from-four h L = one-copy B L h
+  to-four : Detect → isFour B
+  to-four d x = d (Single.Singleton.L ua B x)
+                  (Single.Singleton.trivial ua B x)
+
+consequence : Single.Unconditional ua → (B : Set) → isFour B
+consequence = Single.consequence ua
+\end{code}
+
+The last implication quantifies over all small families \(L\).
+It neither assumes a small type above level four nor constructs
+one. In particular it leaves open which old boundaries can occur
+in a given recursive construction.
+
+
+\begin{corollary}\label{cor:ready}
+Let the starting state be ready and \(Y:M_d\to\U\) arbitrary.
+The actual successor of~\eqref{eq:copy} is ready if and only if
+every \(Y(x)\) is a \(3\)-type.
+\end{corollary}
+
+\begin{proof}
+Section~\ref{sec:rec} proves sufficiency. For necessity fix
+\(b:B^0_d\) and put \(B=Z_d(b)\), \(L(z)=Y([b,z])\).
+The old state makes \(B\) a \(3\)-type. Readiness of the
+successor says in particular that \(\sum_{z:B} L(z)=U(b)\)
+is a \(3\)-type. By Theorem~\ref{thm:sharp} every family on
+this sum admits an encoding. Restricting each encoding to
+the fibre over \(z\) gives \(G(B,L)\). Proposition~\ref{prop:onecopy}
+now applies since every \(3\)-type is a \(4\)-type. Thus
+\(Y([b,z])\) is a \(3\)-type for all \(b,z\), as required.
+\end{proof}
+
+This identifies a limit of the specific induction in
+Section~\ref{sec:rec}. A different state or a different rule for
+continuing from it could impose a weaker condition.
+
+
+\section{The bounds at every truncation level}\label{sec:levels}
+
+The levels two, three and four occurring in
+Sections~\ref{sec:sharp} and~\ref{sec:twin} are not special to the
+encoding. Each statement there holds at an arbitrary level, and the
+level may be taken to be a variable of type \(\N\) inside the theory.
+
+\begin{definition}\label{def:level}
+For \(r\geq -1\) the predicate \(\lev{r}\) is defined by recursion on
+\(n=r+1\): a \((-1)\)-type is a proposition, and \(A\) is an
+\((r+1)\)-type when each identity type \(x=_A y\) is an \(r\)-type.
+For \(r=0,1,2,3\) this agrees by computation with the definitions of
+sets, groupoids, \(2\)-types and \(3\)-types used above. The type
+\(\Enc^r_Z(Y)\) is defined as in Definition~\ref{def:enc}, with the
+witnesses required to be \(r\)-types, so that
+\(\Enc^2_Z=\Enc_Z\). For \(L:B\to\U\) with \(M=\sum_{b:B}L(b)\) we
+write \(G^r(B,L)\) for the condition \(G(B,L)\) of
+Section~\ref{sec:twin} with \(\Enc^r\) in place of \(\Enc\).
+\end{definition}
+
+\begin{theorem}\label{thm:levels}
+Let \(r\geq -1\).
+\begin{enumerate}
+\item For every small \(Z\) there are maps in both directions
+between \(\lev{r+1}(Z)\) and \(\prod_{Y:Z\to\U}\Enc^r_Z(Y)\).
+\item For every small \(L\), the path family
+\(D(x,y)=(x=y)\) on \(L\times L\) admits an encoding in
+\(\Enc^r\) if and only if \(L\) is an \((r+1)\)-type, if and only
+if every small family on \(L\) admits one.
+\item For \(i:X\to A\), an encoding in \(\Enc^r_X\) of \(Y\circ i\)
+for every \(Y:A\to\U\) amounts to an encoding of
+\(\lambda x.\,z=i(x)\) for every \(z:A\), and to a factorisation
+of \(i\) through a small \((r+1)\)-type up to pointwise paths.
+\item If \(B\) is an \((r+2)\)-type, then \(G^r(B,L)\) and
+\(\prod_{b:B}\lev{r+1}(L(b))\) imply one another. If the forward
+implication holds for every \(L:B\to\U\), then \(B\) is an
+\((r+2)\)-type.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The proofs of Theorems~\ref{thm:sharp} and~\ref{thm:through}, of
+the abstract step of Theorem~\ref{thm:twin} and of
+Proposition~\ref{prop:onecopy} use the level only through three
+closure properties. These are closure under retracts, under
+dependent sums with base at the same level, and under dependent
+products. We prove them for all \(r\) by induction on \(n\).
+
+For retracts, suppose \(i:A\to B\) and \(s:B\to A\) with
+\(e_x:s(i(x))=x\). Then \(\ap_i\) and
+\(q\mapsto e_x^{-1}\cdot\ap_s(q)\cdot e_y\) exhibit \(x=y\) as a
+retract of \(i(x)=i(y)\), by path induction. This reduces the
+claim at \(n+1\) to the claim at \(n\). At \(n=0\) the same
+formula proves that a retract of a proposition is a proposition.
+No function extensionality is used. For sums and products, an
+identity type of the sum or product is a retract of the sum of
+identity types, respectively the product of identity types, and
+the induction hypothesis applies. The retraction for products is
+the one already used at the fixed levels in \src{BookLevels}. It
+avoids a computation rule for function extensionality. Finally \(\lev r(A)\) is a
+proposition for every \(r\), again by induction, which is needed
+for the intermediate type in (3).
+
+With these in hand, each proof goes through with \(r\) in place
+of \(2\). In (1) the forward map takes \(U=\sum_{z:Z}Y(z)\) and
+\(H(z,(z',y))=(z=z')\), an \(r\)-type by definition of
+\(\lev{r+1}(Z)\). The reverse map uses the path family at each
+point. Part (2) restricts an encoding of \(D\) to each slice and
+applies (1) twice, using closure under sums for \(L\times L\).
+\end{proof}
+
+The instance \(r=2\) of (1) is Theorem~\ref{thm:sharp}. An
+encoding in \(\Enc^2\) is an encoding in the earlier sense with
+no conversion.
+
+\begin{code}
+import BookLevelSharp as Level
+import BookLevelTests as Tests
+import BookLevelSingle as Fibres
+
+level-encode : (n : ℕ) {Z : Set} →
+  Level.lev ua (suc n) Z → Level.All ua n Z
+level-encode = Level.sufficient ua
+
+level-detect : (n : ℕ) {Z : Set} →
+  Level.All ua n Z → Level.lev ua (suc n) Z
+level-detect = Level.necessary ua
+
+same-encodings : {Z : Set} {Y : Z → Set} → Level.Enc ua 3 Y → Enc Y
+same-encodings e = e
+
+level-diagonal : (n : ℕ) (L : Set) →
+  Level.Enc ua n (Tests.Diagonal.D ua n L) → Level.All ua n L
+level-diagonal = Tests.Diagonal.every ua
+
+level-one-copy : (n : ℕ) (B : Set) (L : B → Set) →
+  Level.lev ua (suc (suc n)) B → Fibres.At.Global ua n B L →
+  (b : B) → Level.lev ua (suc n) (L b)
+level-one-copy = Fibres.At.necessary ua
+
+level-base : (n : ℕ) → Fibres.Unconditional ua n →
+  (B : Set) → Level.lev ua (suc (suc n)) B
+level-base = Fibres.consequence ua
+\end{code}
+
+In the code the index is \(n=r+1\), so that \(n=0\) means
+proposition and \(n=3\) is the case of the earlier sections.
+
+\begin{corollary}\label{cor:nolevel}
+Let \(Z\) be a small type. If every small family on \(Z\) admits
+an encoding in \(\Enc^r\) for some \(r\), then \(Z\) is an
+\((r+1)\)-type. Consequently, if \(Z\) is not an \(r\)-type for
+any \(r\), then no level of witnesses encodes every family on \(Z\).
+\end{corollary}
+
+The second statement is an implication; we do not construct such a
+type here.
+
+\begin{remark}[The tests at other levels]\label{rem:tests-levels}
+Lemma~\ref{lem:retract} holds at every level, in the generality of its
+proof. Let \(R\) be a type, \(P:R\to\U\) a family with contractible
+total space, and \(S(u)\) a type from which a witness in \(P(u)\) can
+be read. If each \(S(u)\) is an \(r\)-type, then so is
+\(\sum_{u:R}S(u)\). Moreover a test that compares an operation with a
+chosen one, \(P(z)=\sum_{u:C}(p(u)=z)\) with \(C\) contractible, has a
+singleton as total space, and its witnesses are \(r\)-types whenever
+\(R\) is an \((r+1)\)-type. Each test of this kind therefore lowers
+the level by exactly one. These facts are \src{Tested.level} and
+\src{Compare.witness} in \src{BookLevelTests}.
+\end{remark}
+
+\begin{remark}\label{rem:third-needed}
+Section~\ref{sec:relative} uses two such tests and a final one. The
+second test there requires the multiplication paths of \(p_2\) only up
+to propositional equality. A third test uses those paths in its
+certificates, and its own multiplication law then requires their
+associativity. This is carried out in Section~\ref{sec:third} for the
+step that does not copy the boundary.
+\end{remark}
+
+\section{A third test}\label{sec:third}
+
+The step of Section~\ref{sec:relative} uses two tests and a final one.
+In this section we add a third test to the construction that does not
+copy the boundary, so that fibres which are \(3\)-types are treated
+directly. We then apply the relative step to the resulting stages,
+which raises the bound to four and proves Theorem~\ref{thm:tower}.
+
+\begin{definition}\label{def:stage3}
+A \emph{three-test stage} over \(B\) consists of a family \(F\) with
+\(3\)-type fibres, a test \(P_1\) on \(R_0\) with \(2\)-type
+witnesses, a test \(P_2\) on \(R_1=R_0^{P_1}\) with groupoid
+witnesses, a test \(P_3\) on \(R_2=R_1^{P_2}\) with set witnesses, and
+elements \(a_f:R_3(f)\) of \(R_3=R_2^{P_3}\) together with paths
+\(1=a_{\id}\) and \(a_f\diamond a_g=a_{fg}\).
+\end{definition}
+
+By Lemma~\ref{lem:retract} each \(R_3(f)\) is a set, and the argument
+of Lemma~\ref{lem:cert} applies without change to give contractible
+types \(C_f\) with strict composition.
+
+\begin{construction}\label{con:p3}
+Let \(Y:M_d\to\U\) have \(3\)-type values, and form \(G\), \(m_u\),
+\(P'_1\), \(p_1\), \(P'_2\) and \(p_2\) as in the proof of
+Proposition~\ref{prop:relative}, with the labels stored at every
+certified restriction. As there, \(p_1\) is multiplicative by
+computation, whereas \(p_2\) is multiplicative only up to a path
+\[
+  \mu_{u,v}:p_2(u)\diamond p_2(v)=p_2(u\star v),
+\]
+obtained by function extensionality from a comparison of certificates
+which is reflexivity at every witness of the form \((w,\refl)\).
+Similarly there is a path \(\upsilon:1=p_2(1_C)\). Put
+\[
+  P'_{3,f}(z)=\sum_{u:C_f}(p_2(u)=z).
+\]
+Its witnesses are sets and its total space is a singleton. Define
+\(p_3(u):R'_3(f)\) over \(p_2(u)\) by the certificate
+\[
+  (v,q)\ \longmapsto\ \bigl(u\star v,\ \mu_{u,v}^{-1}\cdot
+     \ap_{p_2(u)\diamond(-)}(q)\bigr).
+\]
+\end{construction}
+
+With two tests the paths \(\mu\) are used once and no property of them
+is needed. The third test stores them in certificates, and the
+following law becomes necessary.
+
+\begin{proposition}\label{prop:assoc}
+For \(u:C_f\), \(v:C_g\) and \(w:C_h\),
+\begin{equation}\label{eq:mu}
+  \ap_{p_2(u)\diamond(-)}(\mu_{v,w})\cdot\mu_{u,v\star w}
+  \;=\;
+  \ap_{(-)\diamond p_2(w)}(\mu_{u,v})\cdot\mu_{u\star v,w},
+\end{equation}
+and \(\ap_{(-)\diamond p_2(w)}(\upsilon)\cdot\mu_{1_C,w}=\refl\).
+\end{proposition}
+
+\begin{proof}
+The two sides of~\eqref{eq:mu} are paths in \(R'_2(fgh)\), which is a
+groupoid, so the equation is not automatic. Since \(p_1\) is strictly
+multiplicative, all four paths lie over the single element
+\(p_1(u\star v\star w)\) of \(R'_1\). Each is therefore the image of a
+path between certificate functions, and whiskering by
+\(p_2(u)\diamond(-)\) or \((-)\diamond p_2(w)\) acts on such paths by
+post- or precomposition. A path between functions of four arguments is
+determined by its values. This uses the computation rule for function
+extensionality, which holds for the operation derived from univalence
+in \src{UAFoundation}. By path induction it suffices to evaluate at a
+witness \((c,\refl)\). There \(\mu\) evaluates to reflexivity by
+construction, and each side of~\eqref{eq:mu} becomes a composite of two
+reflexivities. The unit law is proved in the same way.
+\end{proof}
+
+\begin{theorem}\label{thm:third}
+The assignment \(p_3\) is multiplicative and unital up to paths. Hence
+\(a'_f=p_3(c_f)\) defines a stage over the enlarged base, and iterating
+gives a tower with unrestricted vertices, edges and triangles and with
+arbitrary families of \(3\)-types in every higher dimension, built from
+three tests without copying the boundary.
+\end{theorem}
+
+\begin{proof}
+A path \(p_3(u)\diamond p_3(v)=p_3(u\star v)\) consists of \(\mu_{u,v}\)
+on the underlying elements of \(R'_2\) and a path between certificates
+over it. By path induction on the witness of a continuation, the
+second component at \((c,\refl)\) reduces to the statement that
+transporting
+\(\mu_{u,v\star c}^{-1}\cdot\ap_{p_2(u)\diamond(-)}(\mu_{v,c}^{-1})\)
+along \(\mu_{u,v}\) gives \(\mu_{u\star v,c}^{-1}\). That is a
+rearrangement of~\eqref{eq:mu}. The unit is similar. The rest is as in
+Section~\ref{sec:relative}.
+\end{proof}
+
+\begin{code}
+import BookTri as Three
+
+three-tests : ℕ → Set₁
+three-tests = Three.SST ua
+\end{code}
+
+The proposition is \src{Assoc.law} and \src{UnitLaw.law} in
+\src{BookTri}, and the theorem is \src{preserve3}, \src{promote-unit3}
+and \src{stage} there.
+
+\subsection{The relative step over three-test stages}
+
+The extension by a relative family in Section~\ref{sec:relative} uses
+the stage only through its tests, the contraction of
+Lemma~\ref{lem:cert}, and the promotion of certified restrictions. It
+therefore applies to three-test stages, with one more promotion. The
+copied boundary \(U\) and the witnesses \(H\) of
+Proposition~\ref{prop:relative} are formed as before; the witnesses are
+now required to be \(3\)-types, so that by
+Theorem~\ref{thm:levels}(1) the families admitted are exactly those
+over \(4\)-types. The promotions \(p_1\), \(p_2\) and \(p_3\) of the
+relative step are defined as in Construction~\ref{con:p3}, and the
+laws of Proposition~\ref{prop:assoc} hold for the same reason. The
+recursion of Section~\ref{sec:rec} is unchanged.
+
+\begin{theorem}\label{thm:four}
+Theorem~\ref{thm:tower} holds as stated: there is a tower whose first
+three layers are arbitrary and in which every further layer is an
+arbitrary family of small \(4\)-types on the matching object, with the
+comparison~\eqref{eq:ordinary}, the laws of part (3) including the
+square~\eqref{eq:square}, and the extension of prefixes to compatible
+sequences.
+\end{theorem}
+
+The following block states the theorem for this tower. The names are
+those of the block after Theorem~\ref{thm:tower} for the tower with
+two tests, with \src{isFour} in place of \src{isThree}.
+
+\begin{code}
+module FourTruncated where
+  import BookFour
+  import BookFourCoherence
+  private
+    module T = BookFour ua
+    module L = BookFourCoherence ua
+
+  Tower4 : ℕ → Set₁
+  Tower4 = T.SST
+
+  module Step (n : ℕ) (V : Set) (E : Points.P V 2 → Set)
+              (T′ : Points.Edges.Q V E 3 → Set)
+              (t : T.Over.Tower V E T′ n) where
+    X : Tower4 (suc (suc (suc n)))
+    X = V , E , T′ , t
+
+    d : ℕ
+    d = T.Over.arity V E T′ n
+
+    Fibres : Set₁
+    Fibres = L.Match (suc (suc (suc n))) X d → Σ Set isFour
+
+    extend : Fibres → Tower4 (suc (suc (suc (suc n))))
+    extend Y = V , E , T′ , t , Y
+
+    extend-truncate : (Y : Fibres) →
+      T.truncate (suc (suc (suc n))) (extend Y) ≡ X
+    extend-truncate Y = refl
+
+    every : (X′ : Tower4 (suc (suc (suc (suc n))))) →
+      T.truncate (suc (suc (suc n))) X′ ≡ X →
+      Σ Fibres (λ Y → extend Y ≡ X′)
+    every (_ , _ , _ , _ , Y) refl = Y , refl
+
+    module Labels (Y : Fibres) where
+      Ordinary : ℕ → Set
+      Ordinary k = Σ (L.Match (suc (suc (suc n))) X k) λ x →
+        (g : d ↪ k) → fst (Y (L.face (suc (suc (suc n))) X g x))
+
+      private
+        module F = T.Over.Final V E T′ n t
+        module S = F.Successor (λ x → fst (Y x)) (λ x → snd (Y x))
+        module A = F.Add d (λ x → fst (Y x))
+
+      compared : {k : ℕ} →
+        Iso (L.Match (suc (suc (suc (suc n)))) (extend Y) k) (Ordinary k)
+      compared = S.compared
+
+      pull : {j k : ℕ} → j ↪ k → Ordinary k → Ordinary j
+      pull = A.pull
+
+      restriction : {j k : ℕ} (f : j ↪ k)
+        (z : L.Match (suc (suc (suc (suc n)))) (extend Y) k) →
+        pull f (Iso.fun compared z)
+        ≡ Iso.fun compared
+            (L.face (suc (suc (suc (suc n)))) (extend Y) f z)
+      restriction = S.restriction
+
+  unit-law : {k : ℕ} (n : ℕ) (X : Tower4 n) (x : L.Match n X k) →
+    L.face n X one x ≡ x
+  unit-law = L.face-id
+
+  comp-law : {i j k : ℕ} (n : ℕ) (X : Tower4 n)
+    (f : j ↪ k) (g : i ↪ j) (x : L.Match n X k) →
+    L.face n X (f ∘ g) x ≡ L.face n X g (L.face n X f x)
+  comp-law = L.face-comp
+
+  cocycle : (n : ℕ) (X : Tower4 n) {i j k l : ℕ}
+    (f : j ↪ k) (g : i ↪ j) (h : l ↪ i) (x : L.Match n X k) →
+    L.face-comp n X (f ∘ g) h x ∙ cong (L.face n X h) (L.face-comp n X f g x)
+    ≡ L.face-comp n X f (g ∘ h) x ∙ L.face-comp n X g h (L.face n X f x)
+  cocycle n X f g h x = BookFourCoherence.face-comp² ua n X f g h x
+
+  prefix-extends : (n : ℕ) (s : Tower4 n) →
+    Σ T.SST∞ (λ t → fst t n ≡ s)
+  prefix-extends = BookFour.cover ua
+
+  forget-extended : (n : ℕ) (s : Tower4 n) →
+    T.truncate n (BookFour.up ua n s) ≡ s
+  forget-extended = BookFour.back ua
+\end{code}
+
+The relative step is \src{BookTriRelative}, the recursion is
+\src{BookFour}, and the restriction laws are in
+\src{BookFourCoherence}.
+
+\begin{remark}[Further tests]\label{rem:further}
+With three tests the paths \(\mu\) must satisfy~\eqref{eq:mu}. A fourth
+test would store the multiplication paths of \(p_3\), which are built
+from the proof of~\eqref{eq:mu}, and its own multiplication law would
+require a law one dimension higher for \(\mu\): an identity among
+five instances of~\eqref{eq:mu} of the shape of Mac Lane's pentagon.
+We have not proved it. The argument used for~\eqref{eq:mu} does not
+apply directly, because whiskering on the right evaluates the
+comparison of certificates at a witness that is not of the canonical
+form \((c,\refl)\).
+In the form used here the pattern does not yield a definition for a
+variable number of tests, because each pass is typed using the strict
+associativity of the previous one, and this holds by computation only
+for a fixed number of passes.
+\end{remark}
+
+\section{Open questions}\label{sec:open}
+
+The main problem remains open in the form stated in the introduction.
+The results above suggest the following more specific questions.
+
+\begin{question}\label{q:four}
+Does each externally fixed number \(t\) of tests yield a tower with
+fibres of level \(t+1\) above dimension two?
+\end{question}
+
+By Remark~\ref{rem:further} the \(t\)-th test requires a coherence law
+of dimension \(t-2\) for the multiplication paths of the second
+promotion. Section~\ref{sec:third} is the case \(t=3\), and the first
+open case is \(t=4\).
+
+\begin{question}\label{q:internal}
+Can the number of tests be made an internal natural number?
+\end{question}
+
+A tower of tests indexed by an internal number, with compatible
+bonding maps that are constant at the chosen points, would have
+contractible limits without any truncation hypothesis. The difficulty
+is that, in the form used here, the composition at each pass is typed
+using the associativity of the previous pass as a judgmental equality.
+
+\begin{question}\label{q:statement}
+Is there a single type, definable without recursion on a coherence
+level, which expresses all coherence laws of restriction at once?
+\end{question}
+
+\section{Formalisation}\label{sec:formal}
+
+The supporting Agda modules and a plain Agda extraction of the
+code in this article are in \src{anc/}. The sources of the article and
+of all modules are also available at
+\begin{center}
+\url{https://github.com/ericschmid-uchicago/semisimplicial-types}
+\end{center}
+in the directory \src{truncated-towers}. The checks use
+\src{--no-libraries}, \src{--safe}, \src{--without-K} and
+\src{--warning=error}. The only foundational parameter is
+univalence for small types, stated using contractible fibres.
+\src{UAFoundation} derives small function extensionality.
+\src{BookSST} defines the face maps and evaluation over a
+contractible type. The tests and the contraction in
+Section~\ref{sec:tests} are in \src{BookTwo}. The relative
+extension is in \src{BookRelative}, including the path correction
+\src{vertical} and the comparison \src{natural}.
+
+In \src{BookThree}, the module \src{Over.Here.Add} constructs the
+unrestricted single step. The submodule \src{Again} uses the
+truncation bound to recover readiness. The terms \src{compared}
+and \src{restriction} in \src{Over.Final.Successor} specialise
+the comparison to the recursive successor. The term \src{cover}
+uses \src{BookInfinite.realise}. The three restriction laws are
+in \src{BookThreeCoherence}. The two directions of
+Theorem~\ref{thm:sharp} are \src{necessary} and \src{sufficient}
+in \src{BookSharp}. The corresponding statements for
+Corollary~\ref{cor:next} are in \src{BookNext}, using
+\src{BookRepeat}. Theorem~\ref{thm:twin} is verified in
+\src{BookTwin} and \src{BookVisible}. The module
+\src{BookTwinNext.After.For} applies it to the matching object
+produced by \src{Over.Here.Add} at any arity. Its terms
+\src{detect} and \src{build} convert between the test and the
+condition on individual fibres. The three implications in
+Theorem~\ref{thm:through} are \src{paths}, \src{factor} and
+\src{build} in \src{BookThrough.Along}. The path calculation in
+Proposition~\ref{prop:onecopy} is \src{BookSingle.At.Recover},
+and the last example is \src{BookSingle.Singleton}.
+The terms \src{give} and \src{read} in \src{BookReady.Stage.For}
+verify Corollary~\ref{cor:ready} for the successor in \src{BookThree}.
+The closure properties and the four parts of Theorem~\ref{thm:levels}
+are in \src{BookLevelSharp}, \src{BookLevelTests} and
+\src{BookLevelSingle}. The level is an argument of type \src{ℕ}.
+Part (1) is \src{necessary} and \src{sufficient}, part (2) is
+\src{Diagonal}, part (3) is \src{Along}, and part (4) is
+\src{At.necessary}, \src{At.bounded} and \src{Base}.
+Corollary~\ref{cor:nolevel} is \src{bounded} and \src{unbounded}.
+The third test of Section~\ref{sec:third} is \src{BookTri}, with
+\src{BookTriCoherence} for the restriction laws of the tower built
+without copying. Theorem~\ref{thm:four} is \src{BookTriRelative},
+\src{BookFour} and \src{BookFourCoherence}.
+
+\section*{Acknowledgements}
+I thank Anton Setzer and Neil Ghani for their support.
+I am grateful to my partner, Alyssa Van Denburg, and to my mother,
+Kavita Tyler, for their support and encouragement throughout this
+work, which is dedicated to them.
+I used OpenAI's ChatGPT Codex and Anthropic's Claude Code to help
+develop the proofs, write Agda code and draft the text.
+
+\clearpage
+\begingroup
+\begin{thebibliography}{99}
+\raggedright
+\setlength{\itemsep}{3pt}
+\bibitem{aberle}
+C.~B.~Aberl\'e.
+\newblock \emph{Coherence from Cayley: A Solution to the Coherence
+Problem in Homotopy Type Theory (plus one axiom)}.
+\newblock \href{https://arxiv.org/abs/2612.38271}{arXiv:2612.38271}, 2026.
+
+\bibitem{aberle-code}
+C.~B.~Aberl\'e.
+\newblock \emph{Coherence from Cayley}. Agda formalisation.
+\newblock \url{https://github.com/cbaberle/coherence-from-cayley}.
+
+\bibitem{altenkirch}
+T.~Altenkirch.
+\newblock \emph{Any colour you like, as long as it's UIP:
+Semi-simplicial types from weakenings and thinnings}.
+\newblock \href{https://arxiv.org/abs/2610.29585}{arXiv:2610.29585}, 2026.
+
+\bibitem{grey}
+T.~Altenkirch.
+\newblock \emph{Now available in grey: Semi-simplicial groupoids
+from weakenings and thinnings}.
+\newblock \href{https://github.com/txa/sst-new/blob/5f518b0149f3a7a8038857817af721e9a85686be/note/sst-groupoids.tex}{Companion note in the \src{sst-new} repository},
+October 2026.
+
+\bibitem{ack}
+T.~Altenkirch, P.~Capriotti and N.~Kraus.
+\newblock Extending homotopy type theory with strict equality.
+\newblock In \emph{Computer Science Logic (CSL 2016)}, LIPIcs 62, 2016.
+\newblock \href{https://arxiv.org/abs/1604.03799}{arXiv:1604.03799}.
+
+\bibitem{acks}
+D.~Annenkov, P.~Capriotti, N.~Kraus and C.~Sattler.
+\newblock Two-level type theory and applications.
+\newblock \emph{Mathematical Structures in Computer Science} 33 (2023).
+\newblock \href{https://arxiv.org/abs/1705.03307}{arXiv:1705.03307}.
+
+\bibitem{buchholtz-uniform}
+U.~Buchholtz.
+\newblock \emph{Semi-simplicial types from uniformity}. Agda development,
+December 2026.
+\newblock \url{https://github.com/UlrikBuchholtz/uniform-sst}.
+
+\bibitem{buchholtz-classical}
+U.~Buchholtz.
+\newblock \emph{classical-sst}. Formal development of semi-simplicial
+types from the axiom of choice and sets cover, December 2026.
+\newblock \url{https://github.com/UlrikBuchholtz/classical-sst}.
+
+\bibitem{capriotti-kraus}
+P.~Capriotti and N.~Kraus.
+\newblock Univalent higher categories via complete semi-Segal types.
+\newblock \emph{Proceedings of the ACM on Programming Languages} 2 (POPL), 2018.
+
+\bibitem{herbelin}
+H.~Herbelin.
+\newblock A dependently-typed construction of semi-simplicial types.
+\newblock \emph{Mathematical Structures in Computer Science} 25 (2015), 1116--1131.
+
+\bibitem{herbelin-ramachandra}
+H.~Herbelin and R.~Ramachandra.
+\newblock \emph{A parametricity-based formalization of semi-simplicial and
+semi-cubical sets}.
+\newblock \href{https://arxiv.org/abs/2401.00512}{arXiv:2401.00512}, 2024.
+
+\bibitem{huhnin}
+V.~Huhnin.
+\newblock \emph{cubical-bonak}. Cubical Agda development of \(\nu\)-types,
+December 2026.
+\newblock \url{https://github.com/olympichek/cubical-bonak}.
+
+\bibitem{kolomatskaia-gist}
+A.~Kolomatskaia.
+\newblock \emph{\(\infty\)-semicategories}. Narya source file, 23 December 2026.
+\newblock \url{https://gist.github.com/FrozenWinters/ffe72e89a44ad753fe2b086e1fd956bb}.
+
+\bibitem{ks}
+A.~Kolomatskaia and M.~Shulman.
+\newblock Displayed type theory and semi-simplicial types.
+\newblock \emph{Mathematical Structures in Computer Science}
+35 (2025), e34. \href{https://arxiv.org/abs/2311.18781}{arXiv:2311.18781}.
+
+\bibitem{kraus}
+N.~Kraus.
+\newblock \href{https://nicolaikraus.github.io/docs/thesis_nicolai.pdf}{\emph{Truncation Levels in Homotopy Type Theory}}.
+\newblock PhD thesis, University of Nottingham, 2015.
+
+\bibitem{kraus-role}
+N.~Kraus.
+\newblock \emph{On the role of semisimplicial types}. Abstract, 2018.
+\newblock \url{https://nicolaikraus.github.io/docs/on_semisimplicial_types.pdf}.
+
+\bibitem{lord}
+J.~Lord.
+\newblock \emph{The Parametricity Axiom}.
+\newblock \href{https://arxiv.org/abs/2612.30913}{arXiv:2612.30913}, 2026.
+
+\bibitem{part-luo}
+F.~Part and Z.~Luo.
+\newblock \emph{Semi-simplicial types in logic-enriched homotopy type theory}.
+\newblock \href{https://arxiv.org/abs/1506.04998}{arXiv:1506.04998}, 2015.
+
+\bibitem{shulman-eat}
+M.~Shulman.
+\newblock \emph{Homotopy type theory should eat itself (but so far, it's too
+big to swallow)}. Blog post, 3 March 2014.
+\newblock \url{https://homotopytypetheory.org/2014/03/03/hott-should-eat-itself/}.
+
+\bibitem{shulman-shortest}
+M.~Shulman.
+\newblock \emph{The shortest definition of \((\infty,1)\)-category}.
+\newblock The \(n\)-Category Caf\'e, 24 December 2026.
+\newblock \url{https://golem.ph/category/2026/12/the_shortest_definition_of_1ca.html}.
+
+\bibitem{ufias}
+The Univalent Foundations Program.
+\newblock \emph{Semi-simplicial types}. Wiki page of the special year on
+univalent foundations, Institute for Advanced Study, 2012--2013.
+\newblock \url{https://ncatlab.org/ufias2012/published/Semi-simplicial+types}.
+
+\bibitem{hott}
+The Univalent Foundations Program.
+\newblock \href{https://homotopytypetheory.org/book/}{\emph{Homotopy Type Theory: Univalent Foundations of Mathematics}}.
+\newblock Institute for Advanced Study, 2013.
+
+\bibitem{warn}
+D.~W\"arn.
+\newblock \emph{groupoidoids}. Cubical Agda development,
+\href{https://github.com/dwarn/groupoidoids/blob/main/Basic.agda}{\src{Basic.agda}}.
+\newblock \url{https://github.com/dwarn/groupoidoids}.
+
+\bibitem{warn-pushouts}
+D.~W\"arn.
+\newblock \emph{Path spaces of pushouts}.
+\newblock \href{https://arxiv.org/abs/2402.12339}{arXiv:2402.12339}, 2024.
+
+\end{thebibliography}
+\endgroup
+
+\bigskip
+{\small
+\noindent\hspace*{\parindent}\textsc{University of T\"ubingen,
+Mathematisch-Naturwissenschaftliche Fakult\"at,
+Promotionsfach Informatik}\par
+\noindent\hspace*{\parindent}\textit{Email address}: \texttt{eric.schmid@kodamai.com}\par}
+\end{document}
